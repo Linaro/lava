@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import time
+from re import Match
 from typing import TYPE_CHECKING
 
 import pexpect
@@ -16,6 +17,7 @@ from lava_common.exceptions import (
     ConnectionClosedError,
     InfrastructureError,
     JobError,
+    LAVABug,
     LAVATimeoutError,
     TestError,
 )
@@ -29,6 +31,8 @@ from lava_dispatcher.utils.strings import substitute
 if TYPE_CHECKING:
     from typing import Any
 
+    from lava_common.log import ResultDict
+    from lava_dispatcher.job import Job
     from lava_dispatcher.shell import ShellSession
 
 
@@ -38,7 +42,7 @@ class TestInteractiveRetry(RetryAction):
     description = "Retry wrapper for lava-test-interactive"
     summary = "Retry support for Lava Test Interactive"
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         self.pipeline.add_action(TestInteractiveAction(self.job))
 
@@ -50,28 +54,33 @@ class TestInteractiveAction(ReportMixin):
     summary = "Lava Test Interactive"
     timeout_exception = LAVATimeoutError
 
-    def __init__(self, job):
+    def __init__(self, job: Job):
         super().__init__(job)
         self.reports: dict[str, dict[str, Any]] = {}
+        self.feedbacks: list[tuple[str, ShellSession]] = []
+        self.multinode_proto: MultinodeProtocol | None = None
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         super().populate(parameters)
-        proto = [
+        proto: list[MultinodeProtocol] = [
             protocol
             for protocol in self.job.protocols
             if protocol.name == MultinodeProtocol.name
+            and isinstance(protocol, MultinodeProtocol)
         ]
         self.multinode_proto = proto[0] if proto else None
 
     @staticmethod
-    def _get_test_suite_name(stage, script_name: str) -> str:
+    def _get_test_suite_name(stage: str, script_name: str) -> str:
         # NOTE: Test 'stage' is only incremented for shell tests that need
         # overlay, so using the test stage as the test suite prefix here cannot
         # really guarantee unique test suite ID. The document is updated to ask
         # users use unique script name across all interactive test actions.
         return f"{stage}_{script_name}"
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         super().run(connection, max_end_time)
 
         connection_namespace = self.parameters.get("connection-namespace")
@@ -88,19 +97,19 @@ class TestInteractiveAction(ReportMixin):
         else:
             parameters = {"namespace": self.parameters.get("namespace", "common")}
         self.logger.debug("Using namespace: %s", parameters["namespace"])
-        connection: ShellSession | None = self.get_namespace_data(
+        namespace_connection: ShellSession | None = self.get_namespace_data(
             action="shared",
             label="shared",
             key="connection",
             deepcopy=False,
             parameters=parameters,
         )
+        connection = namespace_connection
 
         if not connection:
             raise ConnectionClosedError("Connection closed")
 
         # List the feedback connections
-        self.feedbacks = []
         for feedback_ns in self.data.keys():
             feedback_connection: ShellSession | None = self.get_namespace_data(
                 action="shared",
@@ -143,27 +152,27 @@ class TestInteractiveAction(ReportMixin):
             self.report = {}
             self.reports[test_suite_name] = {"results": self.report, "ran": False}
 
-            result = {
+            result: ResultDict = {
                 "definition": "lava",
                 "case": test_suite_name,
                 "result": "fail",
             }
             try:
                 with connection.test_connection() as test_connection:
-                    # the interactive helpers below use the session timeout as a
-                    # number; the finally puts the Timeout object back
-                    session_timeout = test_connection.timeout
-                    test_connection.timeout = min(
+                    # Reset timeout duration before interactive scripts is run
+                    # and set it back to original value after it ends.
+                    session_timeout_duration = test_connection.timeout.duration
+                    test_connection.timeout.duration = min(
                         self.timeout.duration, self.connection_timeout.duration
                     )
                     try:
                         self.logger.info(
                             "Test interactive timeout: %ds (minimum of the action and connection timeout)",
-                            test_connection.timeout,
+                            test_connection.timeout.duration,
                         )
                         self.run_script(test_connection, script, substitutions)
                     finally:
-                        test_connection.timeout = session_timeout
+                        test_connection.timeout.duration = session_timeout_duration
                 result["result"] = "pass"
 
                 if expected := script.get("expected"):
@@ -178,11 +187,16 @@ class TestInteractiveAction(ReportMixin):
 
         return connection
 
-    def run_script(self, test_connection, script, substitutions):
+    def run_script(
+        self,
+        test_connection: ShellSession,
+        script: dict[str, Any],
+        substitutions: dict[str, str | None],
+    ) -> None:
         prompts = script["prompts"]  # TODO: allow to change the prompts?
         cmds = script["script"]
 
-        def multinode2subst(msg):
+        def multinode2subst(msg: dict[str, dict[str, str]]) -> None:
             for data in msg.values():
                 for k, v in data.items():
                     substitutions["{%s}" % k] = v
@@ -199,11 +213,17 @@ class TestInteractiveAction(ReportMixin):
                 for p in parts[1:]:
                     k, v = p.split("=", 1)
                     payload[k] = v
+                if self.multinode_proto is None:
+                    raise JobError("Multinode Protocol not initialised")
                 res = self.multinode_proto.request_send(parts[0], payload)
                 self.logger.info("send result: %r", res)
                 continue
             elif "lava-wait" in cmd:
+                if self.multinode_proto is None:
+                    raise JobError("Multinode Protocol not initialised")
                 self.multinode_proto.set_timeout(self.timeout.duration)
+                if self.multinode_proto is None:
+                    raise JobError("Multinode Protocol not initialised")
                 res = self.multinode_proto.request_wait(cmd["lava-wait"])
                 self.logger.info("wait result: %r", res)
                 res = json.loads(res)
@@ -224,6 +244,8 @@ class TestInteractiveAction(ReportMixin):
                             "lava-wait-all 2nd param must be role=<rolename>, got: %s"
                             % key
                         )
+                if self.multinode_proto is None:
+                    raise JobError("Multinode Protocol not initialised")
                 self.multinode_proto.set_timeout(self.timeout.duration)
                 res = self.multinode_proto.request_wait_all(parts[0], role)
                 self.logger.info("wait-all result: %r", res)
@@ -236,6 +258,8 @@ class TestInteractiveAction(ReportMixin):
                 multinode2subst(res["message"])
                 continue
             elif "lava-sync" in cmd:
+                if self.multinode_proto is None:
+                    raise JobError("Multinode Protocol not initialised")
                 self.multinode_proto.set_timeout(self.timeout.duration)
                 res = self.multinode_proto.request_sync(cmd["lava-sync"])
                 self.logger.info("sync result: %r", res)
@@ -245,7 +269,7 @@ class TestInteractiveAction(ReportMixin):
             if command is not None:
                 command = substitute([cmd["command"]], substitutions)[0]
             start = time.monotonic()
-            result = {
+            result: ResultDict = {
                 "definition": self._get_test_suite_name(
                     self.parameters["stage"], script["name"]
                 ),
@@ -293,6 +317,9 @@ class TestInteractiveAction(ReportMixin):
                                 failure["exception"], failure.get("error", match)
                             )
                     else:
+                        if not isinstance(test_connection.match, Match):
+                            raise LAVABug("Connection match object is not re.Match")
+
                         groups = test_connection.match.groupdict()
                         if groups:
                             self.logger.info(
@@ -327,8 +354,8 @@ class TestInteractiveAction(ReportMixin):
                     self.logger.results(result)
                     self.report[cmd["name"]] = result["result"]
 
-    def listen_feedback(self, connection):
-        if time.monotonic() - self.last_check <= connection.timeout:
+    def listen_feedback(self, connection: ShellSession) -> None:
+        if time.monotonic() - self.last_check <= connection.timeout.duration:
             return
         for feedback in self.feedbacks:
             # The timeout is really small because the goal is only
@@ -344,7 +371,7 @@ class TestInteractiveAction(ReportMixin):
                 )
         self.last_check = time.monotonic()
 
-    def expect_and_feedbacks(self, connection, expect):
+    def expect_and_feedbacks(self, connection: ShellSession, expect: list[str]) -> Any:
         while True:
             ret = connection.expect(
                 expect + [pexpect.TIMEOUT], timeout=connection.timeout
@@ -354,7 +381,11 @@ class TestInteractiveAction(ReportMixin):
                 continue
             return ret
 
-    def cleanup(self, connection, max_end_time=None):
+    def cleanup(
+        self,
+        connection: ShellSession | None,
+        max_end_time: float | None = None,
+    ) -> None:
         super().cleanup(connection, max_end_time=None)
 
         scripts = self.parameters.get("interactive", [])
@@ -373,7 +404,7 @@ class TestInteractiveAction(ReportMixin):
             self.report = self.reports.get(test_suite_name, {}).get("results", {})
             self.handle_expected(expected, test_suite_name)
 
-    def raise_exception(self, exc_name, exc_message):
+    def raise_exception(self, exc_name: str, exc_message: str) -> None:
         if exc_name == "InfrastructureError":
             raise InfrastructureError(exc_message)
         elif exc_name == "JobError":
