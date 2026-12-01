@@ -29,6 +29,8 @@ from lava_dispatcher.utils.strings import substitute
 if TYPE_CHECKING:
     from typing import Any
 
+    from lava_dispatcher.shell import ShellSession
+
 
 @nottest
 class TestInteractiveRetry(RetryAction):
@@ -86,7 +88,7 @@ class TestInteractiveAction(ReportMixin):
         else:
             parameters = {"namespace": self.parameters.get("namespace", "common")}
         self.logger.debug("Using namespace: %s", parameters["namespace"])
-        connection = self.get_namespace_data(
+        connection: ShellSession | None = self.get_namespace_data(
             action="shared",
             label="shared",
             key="connection",
@@ -100,7 +102,7 @@ class TestInteractiveAction(ReportMixin):
         # List the feedback connections
         self.feedbacks = []
         for feedback_ns in self.data.keys():
-            feedback_connection = self.get_namespace_data(
+            feedback_connection: ShellSession | None = self.get_namespace_data(
                 action="shared",
                 label="shared",
                 key="connection",
@@ -117,7 +119,7 @@ class TestInteractiveAction(ReportMixin):
         self.last_check = time.monotonic()
 
         # Get substitutions from bootloader-overlay
-        substitutions = self.get_namespace_data(
+        substitutions: dict[str, str | None] | None = self.get_namespace_data(
             action="bootloader-overlay", label="u-boot", key="substitutions"
         )
         if substitutions is None:
