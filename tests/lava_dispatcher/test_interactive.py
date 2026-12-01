@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 
+from re import Match
 from unittest.mock import MagicMock, patch
 
 import pexpect
@@ -15,6 +16,7 @@ from lava_common.exceptions import (
     LAVATimeoutError,
     TestError,
 )
+from lava_common.timeout import Timeout
 from lava_dispatcher.actions.test.interactive import TestInteractiveAction
 from tests.lava_dispatcher.test_basic import Factory, LavaDispatcherTestCase
 
@@ -82,17 +84,19 @@ class TestInteractive(LavaDispatcherTestCase):
 
 
 class Connection:
-    class _Match:
-        def __init__(self):
-            self.d = {}
-
-        def groupdict(self):
-            return self.d
-
     def __init__(self, data):
         self.data = data
-        self.match = self._Match()
-        self.timeout = 30
+        match_mock = MagicMock(spec=Match)
+        match_mock.d = {}
+
+        def match_mock_groupdict():
+            return match_mock.d
+
+        match_mock.groupdict = match_mock_groupdict
+
+        self.match = match_mock
+        self.timeout = Timeout("test-interactive", None)
+        self.timeout.duration = 30
 
     def sendline(self, line, delay):
         assert self.data.pop(0) == ("sendline", line)  # nosec - assert is ok
