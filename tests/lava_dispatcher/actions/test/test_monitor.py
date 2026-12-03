@@ -4,8 +4,8 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-
-from unittest.mock import patch
+import re
+from unittest.mock import Mock, patch
 
 from lava_common.exceptions import ConnectionClosedError
 from lava_dispatcher.actions.test.monitor import TestMonitorAction
@@ -78,17 +78,14 @@ class TestMonitorAccepts(LavaDispatcherTestCase):
         )
 
 
-class Mockmatch:
-    def __init__(self, data):
-        self.data = data
-
-    def groupdict(self):
-        return self.data
-
-
 class MockConnection:
     def __init__(self, data):
-        self.match = Mockmatch(data)
+        self.match = Mock(spec=re.Match)
+
+        def match_groupdict():
+            return data
+
+        self.match.groupdict = match_groupdict
 
 
 class TestMonitorPatterns(LavaDispatcherTestCase):
