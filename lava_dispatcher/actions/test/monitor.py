@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import pexpect
 
 from lava_common.decorators import nottest
-from lava_common.exceptions import ConnectionClosedError, LAVATimeoutError
+from lava_common.exceptions import ConnectionClosedError, LAVABug, LAVATimeoutError
 from lava_dispatcher.action import Pipeline
 from lava_dispatcher.actions.test.mixins import ReportMixin
 from lava_dispatcher.logical import RetryAction
@@ -19,7 +19,10 @@ from lava_dispatcher.logical import RetryAction
 if TYPE_CHECKING:
     from typing import Any
 
+    from lava_common.log import ResultDict
+    from lava_common.timeout import Timeout
     from lava_dispatcher.job import Job
+    from lava_dispatcher.shell import ShellSession
 
 
 @nottest
@@ -28,7 +31,7 @@ class TestMonitorRetry(RetryAction):
     description = "Retry wrapper for lava-test-monitor"
     summary = "Retry support for Lava Test Monitoring"
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         self.pipeline.add_action(TestMonitorAction(self.job))
 
@@ -46,16 +49,18 @@ class TestMonitorAction(ReportMixin):
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.test_suite_name = None
+        self.test_suite_name: str | None = None
         self.reports: dict[str, dict[str, Any]] = {}
-        self.fixupdict = {}
-        self.patterns = {}
+        self.fixupdict: dict[str, str] = {}
+        self.patterns: dict[str, str | type[pexpect.EOF] | type[pexpect.TIMEOUT]] = {}
 
     @staticmethod
     def _normalize_monitor_name(monitor_name: str) -> str:
         return monitor_name.replace(" ", "-").lower()
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
 
         if not connection:
@@ -94,16 +99,28 @@ class TestMonitorAction(ReportMixin):
             self.handle_summary(self.test_suite_name)
         return connection
 
-    def _keep_running(self, test_connection, monitor, timeout=120):
-        self.logger.debug("test monitoring timeout: %d seconds", timeout.duration)
+    def _keep_running(
+        self,
+        test_connection: ShellSession,
+        monitor: dict[str, Any],
+        timeout: Timeout | None = None,
+    ) -> bool:
+        if timeout is None:
+            timeout_duration = 120
+        else:
+            timeout_duration = timeout.duration
+
+        self.logger.debug("test monitoring timeout: %d seconds", timeout_duration)
         retval = test_connection.expect(
-            list(self.patterns.values()), timeout=timeout.duration
+            list(self.patterns.values()), timeout=timeout_duration
         )
         return self.check_patterns(
             list(self.patterns.keys())[retval], test_connection, monitor
         )
 
-    def check_patterns(self, event, test_connection, monitor):
+    def check_patterns(
+        self, event: str, test_connection: ShellSession, monitor: dict[str, Any]
+    ) -> bool:
         """
         Defines the base set of pattern responses.
         Stores the results of testcases inside the TestAction
@@ -121,6 +138,10 @@ class TestMonitorAction(ReportMixin):
             self.logger.info("ok: end string found, lava test monitoring stopped")
         elif event == "test_result":
             self.logger.info("ok: test case found")
+            if not isinstance(test_connection.match, re.Match):
+                raise LAVABug(
+                    f"Expected re.Match object, got {test_connection.match!r}"
+                )
             match = test_connection.match.groupdict()
             if "result" in match:
                 if self.fixupdict:
@@ -134,14 +155,19 @@ class TestMonitorAction(ReportMixin):
                         # remove special characters to form a valid test case id
                         case_id = re.sub(r"\W+", "_", case_id)
                         self.logger.debug("test_case_id: %s", case_id)
-                        results = {
+                        results: ResultDict = {
                             "definition": self.test_suite_name,
                             "case": case_id,
                             "level": self.level,
                             "result": match["result"],
                         }
                         if "measurement" in match:
-                            results.update({"measurement": match["measurement"]})
+                            measurement = match["measurement"]
+                            if not isinstance(measurement, float):
+                                raise LAVABug(
+                                    f"Expected measurement to be float, got {measurement!r}"
+                                )
+                            results.update({"measurement": measurement})
                         if "units" in match:
                             results.update({"units": match["units"]})
                         if expected := monitor.get("expected"):
@@ -175,7 +201,11 @@ class TestMonitorAction(ReportMixin):
             ret_val = True
         return ret_val
 
-    def cleanup(self, connection, max_end_time=None):
+    def cleanup(
+        self,
+        connection: ShellSession | None,
+        max_end_time: float | None = None,
+    ) -> None:
         super().cleanup(connection, max_end_time=None)
 
         monitors = self.parameters.get("monitors", [])
