@@ -32,6 +32,7 @@ class BootQEMUImageAction(BootHasMixin, RetryAction):
     name = "boot-image-retry"
     description = "boot image with retry"
     summary = "boot with retry"
+    default_timeout = {"minutes": 2}
 
     def populate(self, parameters):
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
@@ -49,6 +50,7 @@ class BootQemuRetry(RetryAction):
     name = "boot-qemu-image"
     description = "boot image using QEMU command line"
     summary = "boot QEMU image"
+    default_timeout = {"minutes": 2}
 
     def populate(self, parameters):
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)

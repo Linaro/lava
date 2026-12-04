@@ -19,6 +19,7 @@ class MuscaBoot(BootHasMixin, RetryAction):
     name = "musca-boot"
     description = "power device and trigger software to run"
     summary = "power device and trigger software to run"
+    default_timeout = {"minutes": 1}
 
     def populate(self, parameters):
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)

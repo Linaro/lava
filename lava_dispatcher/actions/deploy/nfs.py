@@ -23,6 +23,7 @@ class NfsAction(Action):
     name = "nfs-deploy"
     description = "deploy nfsrootfs"
     summary = "NFS deployment"
+    default_timeout = {"minutes": 10}
 
     def validate(self):
         super().validate()

@@ -114,9 +114,9 @@ def device():
                 }
             },
         },
-        Required("timeouts"): {
-            Required("actions"): {str: timeout_schema},
-            Required("connections"): {str: timeout_schema},
+        Optional("timeouts"): {
+            Optional("actions"): Any({str: timeout_schema}, None),
+            Optional("connections"): {str: timeout_schema},
         },
         Optional("available_architectures"): [str],
     }

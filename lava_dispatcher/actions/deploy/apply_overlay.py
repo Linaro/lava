@@ -130,6 +130,7 @@ class ApplyOverlayImage(Action):
     description = "apply overlay via guestfs to the test image"
     summary = "apply overlay to test image"
     timeout_exception = InfrastructureError
+    default_timeout = {"minutes": 2}
 
     def __init__(
         self,

@@ -217,6 +217,7 @@ class AutoLoginAction(RetryAction):
         "automatically login after boot using job parameters and checking for messages."
     )
     summary = "Auto-login after boot with support for kernel messages."
+    default_timeout = {"minutes": 2}
 
     def __init__(self, job: Job, booting=True):
         super().__init__(job)
@@ -872,6 +873,7 @@ class BootloaderInterruptAction(Action):
     description = "interrupt bootloader"
     summary = "interrupt bootloader to get an interactive shell"
     timeout_exception = InfrastructureError
+    default_timeout = {"seconds": 30}
 
     def __init__(self, job: Job, method=None):
         super().__init__(job)
@@ -1043,6 +1045,7 @@ class BootloaderCommandsAction(Action):
     description = "send commands to bootloader"
     summary = "interactive bootloader"
     timeout_exception = InfrastructureError
+    default_timeout = {"minutes": 3}
 
     def __init__(self, job: Job, expect_final=True, method=None):
         super().__init__(job)

@@ -38,6 +38,7 @@ class BootloaderAction(Action):
     name = "bootloader-action"
     description = "interactive bootloader action"
     summary = "pass boot commands"
+    default_timeout = {"minutes": 3}
 
     def populate(self, parameters):
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
@@ -51,6 +52,7 @@ class BootloaderRetry(BootHasMixin, RetryAction):
     name = "bootloader-retry"
     description = "interactive uboot retry action"
     summary = "uboot commands with retry"
+    default_timeout = {"minutes": 3}
 
     def __init__(self, job: Job):
         super().__init__(job)

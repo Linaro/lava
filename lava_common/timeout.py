@@ -16,10 +16,16 @@ from lava_common.exceptions import ConfigurationError, JobError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from typing import Any
+    from typing import Any, TypedDict, NotRequired
 
     from lava_dispatcher.action import Action
     from lava_dispatcher.job import Job
+
+    class TimeoutDict(TypedDict):
+        days: NotRequired[int]
+        hours: NotRequired[int]
+        minutes: NotRequired[int]
+        seconds: NotRequired[int]
 
 
 class Timeout:
@@ -55,7 +61,7 @@ class Timeout:
         return ACTION_TIMEOUT
 
     @classmethod
-    def parse(cls, data: dict[str, Any]) -> int:
+    def parse(cls, data: TimeoutDict) -> int:
         """
         Parsed timeouts can be set in device configuration or device_type configuration
         and can therefore exceed the clamp.

@@ -58,6 +58,7 @@ class DownloaderAction(RetryAction):
     name = "download-retry"
     description = "download with retry"
     summary = "download-retry"
+    default_timeout = {"minutes": 15}
 
     def __init__(self, job: Job, key, path, params, uniquify=True):
         super().__init__(job)
@@ -579,6 +580,7 @@ class HttpDownloadAction(DownloadHandler):
     name = "http-download"
     description = "use http to download the file"
     summary = "http download"
+    default_timeout = {"minutes": 5}
 
     def validate(self):
         super().validate()

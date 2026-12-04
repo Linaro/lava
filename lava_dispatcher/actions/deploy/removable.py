@@ -37,6 +37,7 @@ class DDAction(Action):
     name = "dd-image"
     description = "deploy image to drive"
     summary = "write image to drive"
+    default_timeout = {"minutes": 10}
 
     def __init__(self, job: Job):
         super().__init__(job)
