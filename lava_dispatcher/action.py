@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, KeysView
     from typing import Any, ClassVar, TypeVar
 
+    from lava_common.timeout import TimeoutDict
     from .connection import Protocol
     from .job import Job
     from .shell import ShellSession
@@ -109,7 +110,7 @@ class Pipeline:
 
         # Compute the timeout
         device_timeouts = self.job.device.get("timeouts", {})
-        device_named_actions_timeouts = device_timeouts.get("actions", {})
+        device_named_actions_timeouts = device_timeouts.get("actions", {}) or {}
         devices_named_connections_timeouts = device_timeouts.get("connections", {})
         job_timeouts = self.job.parameters.get("timeouts", {})
         job_named_actions_timeouts = job_timeouts.get("actions", {})
@@ -118,18 +119,20 @@ class Pipeline:
         # Set the action timeout. The order is from lowest priority to highest:
         # 1. Job's global action timeout
         action._override_action_timeout(job_timeouts.get("action"))
-        # 2. Device named actions timeout
+        # 2. Action default timeout
+        action._override_action_timeout(action.default_timeout)
+        # 3. Device named actions timeout
         action._override_action_timeout(device_named_actions_timeouts.get(action.name))
-        # 3. Action block timeout
+        # 4. Action block timeout
         action._override_action_timeout(parameters.get("timeout"))
-        # 4. RetryAction child action timeout
+        # 5. RetryAction child action timeout
         if self.parent is not None and self.parent.max_retries > 1:
             action._override_action_timeout(
                 {"seconds": self.parent.timeout.duration // self.parent.max_retries}
             )
-        # 5. Job's global named action timeout
+        # 6. Job's global named action timeout
         action._override_action_timeout(job_named_actions_timeouts.get(action.name))
-        # 6. Action block named action timeout
+        # 7. Action block named action timeout
         if action_block_timeouts := parameters.get("timeouts"):
             action._override_action_timeout(action_block_timeouts.get(action.name))
 
@@ -390,6 +393,8 @@ class Action:
     timeout_exception: ClassVar[type[Exception]] = JobError
     # Exception to raise when a command run by the action fails
     command_exception: ClassVar[type[Exception]] = JobError
+    # Action specific default timeout
+    default_timeout: ClassVar[TimeoutDict| None] = None
 
     @property
     def data(self) -> dict[str, Any]:
@@ -1010,7 +1015,7 @@ class Action:
     def mkdtemp(self, override: str | None = None) -> str:
         return self.job.mkdtemp(self.name, override=override)
 
-    def _override_action_timeout(self, timeout: dict[str, Any] | None) -> None:
+    def _override_action_timeout(self, timeout: TimeoutDict | None) -> None:
         """
         Only to be called by the Pipeline object, add_action().
         """
@@ -1020,7 +1025,7 @@ class Action:
             raise JobError("Invalid timeout %s" % str(timeout))
         self.timeout.duration = Timeout.parse(timeout)
 
-    def _override_connection_timeout(self, timeout: dict[str, Any] | None) -> None:
+    def _override_connection_timeout(self, timeout: TimeoutDict | None) -> None:
         """
         Only to be called by the Pipeline object, add_action().
         """

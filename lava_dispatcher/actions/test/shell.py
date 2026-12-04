@@ -134,6 +134,7 @@ class TestShellAction(ReportMixin):
     description = "Executing lava-test-runner"
     summary = "Lava Test Shell"
     timeout_exception: ClassVar[type[Exception]] = LAVATimeoutError
+    default_timeout = {"minutes": 3}
 
     def __init__(self, job: Job):
         super().__init__(job)

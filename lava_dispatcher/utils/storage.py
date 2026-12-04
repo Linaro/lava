@@ -26,6 +26,7 @@ class FlashUBootUMSAction(Action):
     name = "flash-uboot-ums"
     description = "Write the image file to USB Mass Storage"
     summary = "USB Mass storage flash"
+    default_timeout = {"minutes": 20}
 
     def __init__(self, job: Job, usb_mass_device: str):
         super().__init__(job)

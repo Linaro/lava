@@ -36,6 +36,7 @@ class MuscaAction(RetryAction):
     name = "musca-deploy"
     description = "deploy image to Musca device"
     summary = "Musca device image deployment"
+    default_timeout = {"minutes": 3}
 
     def validate(self):
         super().validate()
@@ -89,6 +90,7 @@ class UnmountMuscaMassStorageDevice(UnmountVExpressMassStorageDevice):
     name = "unmount-musca-usbmsd"
     description = "unmount musca usb msd"
     summary = "unmount musca usb mass storage device"
+    default_timeout = {"seconds": 30}
 
     def __init__(self, job: Job):
         super().__init__(job)

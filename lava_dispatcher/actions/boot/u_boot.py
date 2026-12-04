@@ -43,6 +43,7 @@ class UBootAction(RetryAction):
     name = "uboot-action"
     description = "interactive uboot action"
     summary = "pass uboot commands"
+    default_timeout = {"minutes": 3}
 
     def validate(self):
         super().validate()
@@ -65,6 +66,7 @@ class UBootCommandsAction(BootHasMixin, Action):
     name = "uboot-commands"
     description = "interactive uboot commands action"
     summary = "uboot commands"
+    default_timeout = {"minutes": 3}
 
     def __init__(self, job: Job):
         super().__init__(job)

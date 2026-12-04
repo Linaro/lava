@@ -34,6 +34,7 @@ class ResetDevice(Action):
     name = "reset-device"
     description = "reboot or power-cycle the device"
     summary = "reboot the device"
+    default_timeout = {"seconds": 30}
 
     def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
@@ -105,6 +106,7 @@ class PDUReboot(Action):
     summary = "hard reboot using PDU"
     timeout_exception = InfrastructureError
     command_exception = InfrastructureError
+    default_timeout = {"seconds": 30}
 
     def __init__(self, job: Job):
         super().__init__(job)
@@ -240,6 +242,7 @@ class PowerOff(Action):
     summary = "send power_off command"
     timeout_exception = InfrastructureError
     command_exception = InfrastructureError
+    default_timeout = {"seconds": 10}
 
     def run(
         self, connection: ShellSession | None, max_end_time: float | None
