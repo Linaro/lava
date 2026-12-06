@@ -350,6 +350,7 @@ class WorkerTable(LavaTable):
     )
     description = tables.Column(accessor="description", verbose_name="Description")
     version = tables.Column(accessor="version", verbose_name="Version")
+    last_ping = tables.Column(default="Never")
 
     def render_state(self, record):
         if record.state == Worker.STATE_ONLINE:

@@ -4,6 +4,7 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+import datetime
 from json import loads as json_loads
 from pathlib import Path
 
@@ -1200,6 +1201,26 @@ def test_workers(client, setup):
 
 
 @pytest.mark.django_db
+def test_workers_last_ping(client, setup):
+    Worker.objects.filter(hostname="worker-02").update(
+        last_ping=timezone.now() - datetime.timedelta(minutes=5)
+    )
+    ret = client.get(reverse("lava.scheduler.workers"))
+    assert ret.status_code == 200  # nosec
+    last_pings = {
+        row.record.hostname: row.get_cell("last_ping")
+        for row in ret.context["worker_table"].rows
+    }
+    assert last_pings["worker-01"] == "Never"  # nosec
+    assert last_pings["worker-02"] == "5\xa0minutes"  # nosec
+
+    ret = client.get(reverse("lava.scheduler.worker.detail", args=["worker-02"]))
+    assert ret.status_code == 200  # nosec
+    assert b"Never" not in ret.content  # nosec
+    assert b"5\xc2\xa0minutes" in ret.content  # nosec (nbsp is UTF-8 encoded)
+
+
+@pytest.mark.django_db
 def test_workers_search(client, setup):
     ret = client.get(reverse("lava.scheduler.workers"), {"worker_search": "worker-01"})
     assert ret.status_code == 200  # nosec
@@ -1241,7 +1262,8 @@ def test_worker_detail(client, setup):
     assert ret.templates[0].name == "lava_scheduler_app/worker.html"  # nosec
     assert ret.context["worker"].hostname == "worker-01"  # nosec
     assert ret.context["worker"].version == "2024.01"  # nosec
-    assert ret.context["worker"].last_ping is not None  # nosec
+    assert ret.context["worker"].last_ping is None  # nosec
+    assert b"<dd>Never</dd>" in ret.content  # nosec
     assert ret.context["worker"].job_limit == 0  # nosec
     assert len(ret.context["worker_device_table"].data) == 1  # nosec
     assert ret.context["worker_device_table"].data[0].hostname == "qemu01"  # nosec

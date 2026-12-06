@@ -408,7 +408,7 @@ class Worker(RestrictedObject):
     )
 
     last_ping = models.DateTimeField(
-        verbose_name=gettext_lazy("Last ping"), default=timezone.now
+        verbose_name=gettext_lazy("Last ping"), null=True, blank=True, default=None
     )
 
     job_limit = models.PositiveIntegerField(default=0)

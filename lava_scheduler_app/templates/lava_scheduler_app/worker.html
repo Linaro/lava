@@ -82,7 +82,11 @@
         {% endif %}
       </dd>
       <dt>Last ping</dt>
+      {% if worker.last_ping %}
       <dd title="{{ worker.last_ping }}">{{ worker.last_ping|timesince }}</dd>
+      {% else %}
+      <dd>Never</dd>
+      {% endif %}
     </dl>
   </div>
   <div class="col-md-4">
