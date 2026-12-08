@@ -23,17 +23,23 @@ from lava_dispatcher.utils.compression import untar_file
 from lava_dispatcher.utils.vcs import GitHelper
 
 if TYPE_CHECKING:
+    from typing import Any, Self
+
     from lava_dispatcher.job import Job
+    from lava_dispatcher.shell import ShellSession
 
 
 @nottest
-def identify_test_definitions(test_info, namespace):
+def identify_test_definitions(
+    test_info: dict[str, list[dict[str, Any]]],
+    namespace: str,
+) -> list[list[dict[str, Any]]]:
     """
     Iterates through the job parameters to identify all the test definitions,
     including those involved in repeat actions.
     """
     # All test definitions are deployed in each deployment - TestDefinitionAction needs to only run relevant ones.
-    test_list = []
+    test_list: list[list[dict[str, Any]]] = []
     for test in test_info.get(namespace, []):
         if "definitions" in test["parameters"]:
             testdefs = test["parameters"]["definitions"]
@@ -115,19 +121,24 @@ def remove_unlisted(path: str, kept: set[str], kept_parents: set[str]) -> None:
 
 
 class RepoAction(Action):
+    priority = -1
     name = "repo-action"
     description = "apply tests to the test image"
     summary = "repo base class"
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.vcs = None
-        self.runner = None
+        self.vcs: GitHelper | None = None
+        self.runner: str | None = None
         self.uuid: str | None = None
         self.stage = 0
 
     @classmethod
-    def select(cls, repo_type):
+    def accepts(cls, repo_type: str) -> bool:
+        return False
+
+    @classmethod
+    def select(cls: type[Self], repo_type: str) -> type[Self]:
         candidates = cls.__subclasses__()
         willing = [c for c in candidates if c.accepts(repo_type)]
 
@@ -141,7 +152,7 @@ class RepoAction(Action):
         willing.sort(key=lambda x: x.priority, reverse=True)
         return willing[0]
 
-    def validate(self):
+    def validate(self) -> None:
         if "test_name" not in self.parameters:
             self.errors_add("Unable to determine test_name")
             return
@@ -170,7 +181,9 @@ class RepoAction(Action):
             action="repo-action", label="repo-action", key="uuid-list", value=uuid_list
         )
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         """
         The base class run() currently needs to run after the mount operation, i.e. as part of run() so that
         the path can be correctly set when writing the overlay.
@@ -194,7 +207,10 @@ class RepoAction(Action):
             raise LAVABug("Overlay location does not exist")
 
         # runner_path is the path to read and execute from to run the tests after boot
-        lava_test_results_dir = self.get_constant("lava_test_results_dir", "posix")
+        lava_test_results_dir_constant: str = self.get_constant(
+            "lava_test_results_dir", "posix"
+        )
+        lava_test_results_dir = lava_test_results_dir_constant
         args = self.parameters
         runner_path = os.path.join(
             lava_test_results_dir % self.job.job_id,
@@ -211,6 +227,8 @@ class RepoAction(Action):
         overlay_base: str | None = self.get_namespace_data(
             action="test", label="test-definition", key="overlay_dir"
         )
+        if overlay_base is None:
+            raise LAVABug("Missing tests directory overlay location")
         overlay_path = os.path.join(
             overlay_base, str(self.stage), "tests", args["test_name"]
         )
@@ -220,6 +238,8 @@ class RepoAction(Action):
             key=args["test_name"],
             value=overlay_path,
         )
+        if self.uuid is None:
+            raise LAVABug("Missing test UUID")
         self.set_namespace_data(
             action="test",
             label=self.uuid,
@@ -237,7 +257,12 @@ class RepoAction(Action):
 
         return connection
 
-    def store_testdef(self, testdef, vcs_name, commit_id=None):
+    def store_testdef(
+        self,
+        testdef: dict[str, Any],
+        vcs_name: str,
+        commit_id: str | None = None,
+    ) -> None:
         """
         Allows subclasses to pass in the parsed testdef after the repository has been obtained
         and the specified YAML file can be read.
@@ -253,6 +278,9 @@ class RepoAction(Action):
             "branch_vcs": vcs_name,
             "project_name": testdef["metadata"]["name"],
         }
+
+        if self.uuid is None:
+            raise LAVABug("Missing test UUID")
 
         if commit_id is not None:
             val["commit_id"] = commit_id
@@ -286,7 +314,7 @@ class RepoAction(Action):
         )
         self.logger.debug("uuid=%s testdef=%s", self.uuid, ret)
 
-    def apply_dependency_path(self, runner_path, testdef):
+    def apply_dependency_path(self, runner_path: str, testdef: dict[str, Any]) -> None:
         patterns = testdef["metadata"].get("dependency_path")
         if patterns is None:
             return
@@ -320,7 +348,7 @@ class GitRepoAction(RepoAction):
     description = "apply git repository of tests to the test image"
     summary = "clone git test repo"
 
-    def validate(self):
+    def validate(self) -> None:
         if "repository" not in self.parameters:
             self.errors_add("Git repository not specified in job definition")
         if "path" not in self.parameters:
@@ -331,10 +359,12 @@ class GitRepoAction(RepoAction):
         super().validate()
 
     @classmethod
-    def accepts(cls, repo_type):
+    def accepts(cls, repo_type: str) -> bool:
         return repo_type == "git"
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         """
         Clones the git repo into a directory name constructed from the mount_path,
         lava-$hostname prefix, tests, $index_$test_name elements. e.g.
@@ -348,6 +378,8 @@ class GitRepoAction(RepoAction):
         runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
+        if runner_path is None:
+            raise LAVABug("Runner path is not defined")
 
         if os.path.exists(runner_path) and os.listdir(runner_path) == []:
             raise LAVABug(
@@ -372,6 +404,9 @@ class GitRepoAction(RepoAction):
 
         # clone submodules if recursive is set
         recursive = self.parameters.get("recursive", False)
+
+        if self.vcs is None:
+            raise LAVABug("Git helper not initialised")
 
         commit_id = self.vcs.clone(
             runner_path,
@@ -418,7 +453,7 @@ class InlineRepoAction(RepoAction):
     description = "apply inline test definition to the test image"
     summary = "extract inline test definition"
 
-    def validate(self):
+    def validate(self) -> None:
         if "repository" not in self.parameters:
             self.errors_add("Inline definition not specified in job definition")
         if not isinstance(self.parameters["repository"], dict):
@@ -428,10 +463,12 @@ class InlineRepoAction(RepoAction):
         super().validate()
 
     @classmethod
-    def accepts(cls, repo_type):
+    def accepts(cls, repo_type: str) -> bool:
         return repo_type == "inline"
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         """
         Extract the inlined test definition and dump it onto the target image
         """
@@ -442,6 +479,8 @@ class InlineRepoAction(RepoAction):
         runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
+        if runner_path is None:
+            raise LAVABug("Runner path is not defined")
 
         # Grab the inline test definition
         testdef = self.parameters["repository"]
@@ -474,17 +513,17 @@ class UrlRepoAction(RepoAction):
         self.testdef = None
 
     @classmethod
-    def accepts(cls, repo_type):
+    def accepts(cls, repo_type: str) -> bool:
         return repo_type == "url"
 
-    def validate(self):
+    def validate(self) -> None:
         if "repository" not in self.parameters:
             self.errors_add("Url repository not specified in job definition")
         if "path" not in self.parameters:
             self.errors_add("Path to YAML file not specified in the job definition")
         super().validate()
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         # Import the module here to avoid cyclic import.
         from lava_dispatcher.actions.deploy.download import DownloaderAction
 
@@ -502,16 +541,22 @@ class UrlRepoAction(RepoAction):
             )
         )
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         """Download the provided test definition file into tmpdir."""
         super().run(connection, max_end_time)
         runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
+        if runner_path is None:
+            raise LAVABug("Runner path not defined")
 
         fname: str | None = self.get_namespace_data(
             action="download-action", label=self.action_key, key="file"
         )
+        if fname is None:
+            raise LAVABug("Repository file not downloaded")
         self.logger.debug("Runner path : %s", runner_path)
         if os.path.exists(runner_path) and os.listdir(runner_path) == []:
             raise LAVABug(
@@ -563,18 +608,18 @@ class TestDefinitionAction(Action):
         to handle parts of the overlay which are test definition dependent.
         """
         super().__init__(job)
-        self.test_list = None
+        self.test_list: list[list[dict[str, Any]]] | None = None
         self.stages = 0
-        self.run_levels = {}
+        self.run_levels: dict[str, int] = {}
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         """
         Each time a test definition is processed by a handler, a new set of
         overlay files are needed, based on that test definition. Basic overlay
         files are created by TestOverlayAction. More complex scripts like the
         install:deps script and the main run script have custom Actions.
         """
-        index = []
+        index: list[str] = []
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         self.test_list = identify_test_definitions(
             self.job.test_info, parameters["namespace"]
@@ -645,7 +690,7 @@ class TestDefinitionAction(Action):
                 )
             self.stages += 1
 
-    def validate(self):
+    def validate(self) -> None:
         """
         TestDefinitionAction is part of the overlay and therefore part of the deployment -
         the internal pipeline then looks inside the job definition for details of the tests to deploy.
@@ -692,7 +737,9 @@ class TestDefinitionAction(Action):
                 except JobError as exc:
                     self.errors_add(str(exc))
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         """
         Creates the list of test definitions for this Test
 
@@ -729,13 +776,19 @@ class TestDefinitionAction(Action):
             self.logger.debug(
                 "Using lava-test-runner path: %s for stage %d", path, stage
             )
-            with open(
-                f"{overlay_base}/{stage}/lava-test-runner.conf", "a"
-            ) as runner_conf:
-                for handler in self.pipeline.actions:
-                    if isinstance(handler, RepoAction) and handler.stage == stage:
-                        self.logger.debug("- %s", handler.parameters["test_name"])
-                        runner_conf.write(handler.runner)
+
+            if self.pipeline is not None:
+                with open(
+                    f"{overlay_base}/{stage}/lava-test-runner.conf", "a"
+                ) as runner_conf:
+                    for handler in self.pipeline.actions:
+                        if (
+                            isinstance(handler, RepoAction)
+                            and handler.stage == stage
+                            and handler.runner is not None
+                        ):
+                            self.logger.debug("- %s", handler.parameters["test_name"])
+                            runner_conf.write(handler.runner)
 
         return connection
 
@@ -758,21 +811,21 @@ class TestOverlayAction(Action):
         always executed immediately after the relevant handler.
         """
         super().__init__(job)
-        self.test_uuid = None  # Match the overlay to the handler
+        self.test_uuid: str | None = None  # Match the overlay to the handler
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         if "path" not in self.parameters:
             self.errors_add("Missing path in parameters")
 
-    def handle_parameters(self, testdef):
-        def raise_if_not_dict(data, key):
+    def handle_parameters(self, testdef: dict[str, Any]) -> list[str]:
+        def raise_if_not_dict(data: dict[str, Any], key: str) -> None:
             if not isinstance(data[key], dict):
                 raise TestError(
                     "Test definition item '%s' should be a dictionary" % key
                 )
 
-        ret_val = ["###default parameters from test definition###\n"]
+        ret_val: list[str] = ["###default parameters from test definition###\n"]
         if "params" in testdef:
             raise_if_not_dict(testdef, "params")
             for def_param_name, def_param_value in list(testdef["params"].items()):
@@ -807,11 +860,15 @@ class TestOverlayAction(Action):
         ret_val.append("######\n")
         return ret_val
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
+        if runner_path is None:
+            raise LAVABug("Runner path not defined")
 
         # now read the YAML to create a testdef dict to retrieve metadata
         yaml_file = os.path.join(runner_path, self.parameters["path"])
@@ -830,6 +887,9 @@ class TestOverlayAction(Action):
 
         # write out the UUID of each test definition.
         # FIXME: is this necessary any longer?
+        if self.test_uuid is None:
+            raise LAVABug("Test UUID not defined")
+
         with open("%s/uuid" % runner_path, "w") as uuid:
             uuid.write(self.test_uuid)
 
@@ -873,8 +933,8 @@ class TestInstallAction(TestOverlayAction):
         run step.
         """
         super().__init__(job)
-        self.test_uuid = None  # Match the overlay to the handler
-        self.skip_list = [
+        self.test_uuid: str | None = None  # Match the overlay to the handler
+        self.skip_list: list[str] = [
             "keys",
             "sources",
             "deps",
@@ -882,10 +942,10 @@ class TestInstallAction(TestOverlayAction):
             "git-repos",
             "all",
         ]  # keep 'all' as the last item
-        self.skip_options = []
-        self.param_keys = ["url", "destination", "branch"]
+        self.skip_options: list[str] = []
+        self.param_keys: list[str] = ["url", "destination", "branch"]
 
-    def validate(self):
+    def validate(self) -> None:
         if "skip_install" in self.parameters:
             if set(self.parameters["skip_install"]) - set(self.skip_list):
                 self.errors_add("Unrecognised skip_install value")
@@ -895,10 +955,12 @@ class TestInstallAction(TestOverlayAction):
                 self.skip_options = self.parameters["skip_install"]
         super().validate()
 
-    def _lookup_params(self, lookup_key, variable, testdef):
+    def _lookup_params(
+        self, lookup_key: str, variable: Any, testdef: dict[str, Any]
+    ) -> Any:
         # lookup_key 'branch'
         # variable ODP_BRANCH which has a value in the parameters of "master"
-        ret = variable
+        ret: Any = variable
         if not variable or not lookup_key or not testdef:
             return None
         if not isinstance(testdef, dict) or not isinstance(lookup_key, str):
@@ -925,7 +987,7 @@ class TestInstallAction(TestOverlayAction):
                 ret = self.parameters["parameters"][variable]
         return ret
 
-    def install_git_repos(self, testdef, runner_path):
+    def install_git_repos(self, testdef: dict[str, Any], runner_path: str) -> None:
         repos = testdef["install"].get("git-repos", [])
         for repo in repos:
             commit_id = None
@@ -971,11 +1033,15 @@ class TestInstallAction(TestOverlayAction):
             if commit_id is None:
                 raise JobError("Unable to clone %s" % str(repo))
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
+        if runner_path is None:
+            raise LAVABug("Runner path not defined")
 
         # now read the YAML to create a testdef dict to retrieve metadata
         yaml_file = os.path.join(runner_path, self.parameters["path"])
@@ -990,7 +1056,7 @@ class TestInstallAction(TestOverlayAction):
 
         if "install" not in testdef:
             self.results = {"skipped %s" % self.name: self.test_uuid}
-            return
+            return None
 
         filename = "%s/install.sh" % runner_path
         content = self.handle_parameters(testdef)
@@ -1065,7 +1131,7 @@ class TestRunnerAction(TestOverlayAction):
         # allow looking up the testname from the level of this action
         self.testdef_levels: dict[str, str] = {}
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         testdef_index: list[str] | None = self.get_namespace_data(
             action="test-definition", label="test-definition", key="testdef_index"
@@ -1075,6 +1141,8 @@ class TestRunnerAction(TestOverlayAction):
             return
         if len(testdef_index) != len(set(testdef_index)):
             self.errors_add("Test definition names need to be unique.")
+        if self.level is None:
+            raise LAVABug("Test level not set")
         # convert from testdef_index {0: 'smoke-tests', 1: 'singlenode-advanced'}
         # to self.testdef_levels {'1.3.4.1': '0_smoke-tests', ...}
         for count, name in enumerate(testdef_index):
@@ -1098,11 +1166,15 @@ class TestRunnerAction(TestOverlayAction):
             value=current,
         )
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
+        if runner_path is None:
+            raise LAVABug("Runner path not defined")
 
         # now read the YAML to create a testdef dict to retrieve metadata
         yaml_file = os.path.join(runner_path, self.parameters["path"])
@@ -1130,6 +1202,10 @@ class TestRunnerAction(TestOverlayAction):
             label="test-runscript-overlay",
             key="testdef_levels",
         )
+        if testdef_levels is None:
+            raise LAVABug("Test definition levels dictionary not defined")
+        if self.level is None:
+            raise LAVABug("Test level not set")
         with open(filename, "a") as runsh:
             for line in content:
                 runsh.write(line)
