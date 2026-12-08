@@ -11,6 +11,7 @@ from lava_dispatcher.action import Action
 
 if TYPE_CHECKING:
     from lava_dispatcher.job import Job
+    from lava_dispatcher.shell import ShellSession
 
 
 class ExportDeviceEnvironment(Action):
@@ -24,9 +25,9 @@ class ExportDeviceEnvironment(Action):
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.env = []
+        self.env: list[str] = []
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         shell_file: str | None = self.get_namespace_data(
             action="deploy-device-env", label="environment", key="shell_file"
@@ -43,11 +44,13 @@ class ExportDeviceEnvironment(Action):
                 f"echo export {key}=\\'{environment[key]}\\' >> {shell_file}"
             )
 
-    def run(self, connection, max_end_time):
-        if not connection:
-            return
-
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
+
+        if not connection:
+            return None
 
         shell_file: str | None = self.get_namespace_data(
             action="deploy-device-env", label="environment", key="shell_file"
