@@ -32,9 +32,9 @@ class DeployDeviceEnvironment(Action):
         super().__init__(job)
         self.env = ""
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
-        shell_file = self.get_constant("lava_test_shell_file", "posix")
+        shell_file: str = self.get_constant("lava_test_shell_file", "posix")
         if not shell_file:
             self.errors_add("Invalid deployment data - missing lava_test_shell_file")
 
@@ -72,11 +72,11 @@ class DeployDeviceEnvironment(Action):
             ),
         )
 
-    def _create_environment(self):
+    def _create_environment(self) -> dict[str, str]:
         """Generate the env variables for the device."""
         conf = yaml_safe_load(self.env) if self.env != "" else {}
         if conf.get("purge", False):
-            environ = {}
+            environ: dict[str, str] = {}
         else:
             environ = dict(os.environ)
 

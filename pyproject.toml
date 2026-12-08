@@ -283,6 +283,7 @@ project-includes = [
   "lava_dispatcher/actions/boot_strategy.py",
   "lava_dispatcher/actions/commands.py",
   "lava_dispatcher/actions/deploy/apply_overlay.py",
+  "lava_dispatcher/actions/deploy/environment.py",
   "lava_dispatcher/actions/deploy/prepare.py",
   "lava_dispatcher/actions/deploy_strategy.py",
   "lava_dispatcher/actions/test/docker.py",
