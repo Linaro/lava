@@ -12,4 +12,4 @@
 {% set bootm_dtb_addr = '0xc2f00000' %}
 {% set bootm_ramdisk_addr = '0xc3000000' %}
 
-{% set bootloader_prompt = "U-Boot >" %}
+{% set bootloader_prompt = bootloader_prompt|default("U-Boot >") %}

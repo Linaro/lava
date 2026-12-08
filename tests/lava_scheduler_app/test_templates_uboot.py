@@ -556,6 +556,27 @@ class TestUbootTemplates(BaseTemplateTest):
             template_dict["commands"]["users"],
         )
 
+    def test_da850_lcdk_template(self):
+        data = """{% extends 'da850-lcdk.jinja2' %}"""
+        template_dict = self.render_device_dictionary_from_text(data)
+        self.assertEqual(
+            "U-Boot >",
+            template_dict["actions"]["boot"]["methods"]["u-boot"]["parameters"][
+                "bootloader_prompt"
+            ],
+        )
+
+        # mainline U-Boot prompts with "=>": a device dictionary can set it
+        data = """{% extends 'da850-lcdk.jinja2' %}
+{% set bootloader_prompt = "=>" %}"""
+        template_dict = self.render_device_dictionary_from_text(data)
+        self.assertEqual(
+            "=>",
+            template_dict["actions"]["boot"]["methods"]["u-boot"]["parameters"][
+                "bootloader_prompt"
+            ],
+        )
+
     def test_meson8b_template(self):
         template_dict = self.render_device_dictionary("meson8b-odroidc1-1")
         self.assertIsNotNone(template_dict)
