@@ -158,7 +158,7 @@ class RepoAction(Action):
 
         # FIXME: unused
         # list of levels involved in the repo actions for this overlay
-        uuid_list = self.get_namespace_data(
+        uuid_list: list[str | None] | None = self.get_namespace_data(
             action="repo-action", label="repo-action", key="uuid-list"
         )
         if uuid_list:
@@ -179,10 +179,10 @@ class RepoAction(Action):
         """
         connection = super().run(connection, max_end_time)
 
-        location = self.get_namespace_data(
+        location: str | None = self.get_namespace_data(
             action="test", label="shared", key="location"
         )
-        lava_test_results_dir = self.get_namespace_data(
+        lava_test_results_dir: str | None = self.get_namespace_data(
             action="test", label="results", key="lava_test_results_dir"
         )
         if not lava_test_results_dir:
@@ -208,7 +208,7 @@ class RepoAction(Action):
         # the location written into the lava-test-runner.conf (needs a line ending)
         self.runner = "%s\n" % runner_path
 
-        overlay_base = self.get_namespace_data(
+        overlay_base: str | None = self.get_namespace_data(
             action="test", label="test-definition", key="overlay_dir"
         )
         overlay_path = os.path.join(
@@ -345,7 +345,7 @@ class GitRepoAction(RepoAction):
         connection = super().run(connection, max_end_time)
 
         # NOTE: the runner_path dir must remain empty until after the VCS clone, so let the VCS clone create the final dir
-        runner_path = self.get_namespace_data(
+        runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
 
@@ -439,7 +439,7 @@ class InlineRepoAction(RepoAction):
         connection = super().run(connection, max_end_time)
 
         # NOTE: the runner_path dir must remain empty until after the VCS clone, so let the VCS clone create the final dir
-        runner_path = self.get_namespace_data(
+        runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
 
@@ -505,11 +505,11 @@ class UrlRepoAction(RepoAction):
     def run(self, connection, max_end_time):
         """Download the provided test definition file into tmpdir."""
         super().run(connection, max_end_time)
-        runner_path = self.get_namespace_data(
+        runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
 
-        fname = self.get_namespace_data(
+        fname: str | None = self.get_namespace_data(
             action="download-action", label=self.action_key, key="file"
         )
         self.logger.debug("Runner path : %s", runner_path)
@@ -700,10 +700,10 @@ class TestDefinitionAction(Action):
         :param max_end_time: remaining time before block timeout.
         :return: the received Connection.
         """
-        location = self.get_namespace_data(
+        location: str | None = self.get_namespace_data(
             action="test", label="shared", key="location"
         )
-        lava_test_results_dir = self.get_namespace_data(
+        lava_test_results_dir: str | None = self.get_namespace_data(
             action="test", label="results", key="lava_test_results_dir"
         )
         if not location:
@@ -809,7 +809,7 @@ class TestOverlayAction(Action):
 
     def run(self, connection, max_end_time):
         connection = super().run(connection, max_end_time)
-        runner_path = self.get_namespace_data(
+        runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
 
@@ -835,7 +835,7 @@ class TestOverlayAction(Action):
 
         # FIXME: does this match old-world test-shell & is it needed?
         with open("%s/testdef_metadata" % runner_path, "w") as metadata:
-            content = self.get_namespace_data(
+            content: str | None = self.get_namespace_data(
                 action="test", label=self.test_uuid, key="testdef_metadata"
             )
             metadata.write(yaml_safe_dump(content))
@@ -973,7 +973,7 @@ class TestInstallAction(TestOverlayAction):
 
     def run(self, connection, max_end_time):
         connection = super().run(connection, max_end_time)
-        runner_path = self.get_namespace_data(
+        runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
 
@@ -1062,11 +1062,12 @@ class TestRunnerAction(TestOverlayAction):
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.testdef_levels = {}  # allow looking up the testname from the level of this action
+        # allow looking up the testname from the level of this action
+        self.testdef_levels: dict[str, str] = {}
 
     def validate(self):
         super().validate()
-        testdef_index = self.get_namespace_data(
+        testdef_index: list[str] | None = self.get_namespace_data(
             action="test-definition", label="test-definition", key="testdef_index"
         )
         if not testdef_index:
@@ -1081,7 +1082,7 @@ class TestRunnerAction(TestOverlayAction):
                 self.testdef_levels[self.level] = f"{count}_{name}"
         if not self.testdef_levels:
             self.errors_add("Unable to identify test definition names")
-        current = self.get_namespace_data(
+        current: dict[str, str] | None = self.get_namespace_data(
             action="test-runscript-overlay",
             label="test-runscript-overlay",
             key="testdef_levels",
@@ -1099,7 +1100,7 @@ class TestRunnerAction(TestOverlayAction):
 
     def run(self, connection, max_end_time):
         connection = super().run(connection, max_end_time)
-        runner_path = self.get_namespace_data(
+        runner_path: str | None = self.get_namespace_data(
             action="uuid", label="overlay_path", key=self.parameters["test_name"]
         )
 
@@ -1124,7 +1125,7 @@ class TestRunnerAction(TestOverlayAction):
 
         lava_signal = self.parameters.get("lava-signal", "stdout")
 
-        testdef_levels = self.get_namespace_data(
+        testdef_levels: dict[str, str] | None = self.get_namespace_data(
             action="test-runscript-overlay",
             label="test-runscript-overlay",
             key="testdef_levels",
@@ -1136,12 +1137,10 @@ class TestRunnerAction(TestOverlayAction):
             runsh.write("set -x\n")
             # use the testdef_index value for the testrun name to handle repeats at source
             runsh.write("export TESTRUN_ID=%s\n" % testdef_levels[self.level])
-            runsh.write(
-                "cd %s\n"
-                % self.get_namespace_data(
-                    action="uuid", label="runner_path", key=self.parameters["test_name"]
-                )
+            uuid_runner_path: str | None = self.get_namespace_data(
+                action="uuid", label="runner_path", key=self.parameters["test_name"]
             )
+            runsh.write("cd %s\n" % uuid_runner_path)
             runsh.write('UUID="$(cat uuid)"\n')
             runsh.write("set +x\n")
             needs_delay = self.parameters.get("needs_character_delay")
