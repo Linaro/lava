@@ -28,10 +28,10 @@ class ExportDeviceEnvironment(Action):
 
     def validate(self):
         super().validate()
-        shell_file = self.get_namespace_data(
+        shell_file: str | None = self.get_namespace_data(
             action="deploy-device-env", label="environment", key="shell_file"
         )
-        environment = self.get_namespace_data(
+        environment: dict[str, str] | None = self.get_namespace_data(
             action="deploy-device-env", label="environment", key="env_dict"
         )
         if not environment:
@@ -49,7 +49,7 @@ class ExportDeviceEnvironment(Action):
 
         connection = super().run(connection, max_end_time)
 
-        shell_file = self.get_namespace_data(
+        shell_file: str | None = self.get_namespace_data(
             action="deploy-device-env", label="environment", key="shell_file"
         )
 
