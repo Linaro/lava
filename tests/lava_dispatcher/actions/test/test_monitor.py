@@ -7,7 +7,7 @@
 import re
 from unittest.mock import Mock, patch
 
-from lava_common.exceptions import ConnectionClosedError
+from lava_common.exceptions import ConnectionClosedError, LAVABug, TestError
 from lava_dispatcher.actions.test.monitor import TestMonitorAction
 from lava_dispatcher.actions.test_strategy import TestMonitor
 from tests.utils import RecordingLogger
@@ -79,13 +79,10 @@ class TestMonitorAccepts(LavaDispatcherTestCase):
 
 
 class MockConnection:
-    def __init__(self, data):
-        self.match = Mock(spec=re.Match)
-
-        def match_groupdict():
-            return data
-
-        self.match.groupdict = match_groupdict
+    def __init__(self, pattern: str, line: str):
+        # Real match: groupdict() returns exactly what production gives
+        # (str groups, None for non-participating ones).
+        self.match = re.search(pattern, line)
 
 
 class TestMonitorPatterns(LavaDispatcherTestCase):
@@ -127,8 +124,15 @@ class TestMonitorPatterns(LavaDispatcherTestCase):
         action.test_suite_name = "monitor-1"
         action.logger = RecordingLogger()
         action.level = "3.1"
-        data = {"result": "pass", "test_case_id": "hello world"}
-        self.assertTrue(action.check_patterns("test_result", MockConnection(data), {}))
+        self.assertTrue(
+            action.check_patterns(
+                "test_result",
+                MockConnection(
+                    r"(?P<test_case_id>.+) (?P<result>pass|fail)", "hello world pass"
+                ),
+                {},
+            )
+        )
         self.assertEqual(
             action.logger.logs,
             [
@@ -152,13 +156,17 @@ class TestMonitorPatterns(LavaDispatcherTestCase):
         action.test_suite_name = "monitor-1"
         action.logger = RecordingLogger()
         action.level = "3.1"
-        data = {
-            "result": "pass",
-            "test_case_id": "hello world",
-            "measurement": 1.3,
-            "units": "s",
-        }
-        self.assertTrue(action.check_patterns("test_result", MockConnection(data), {}))
+        self.assertTrue(
+            action.check_patterns(
+                "test_result",
+                MockConnection(
+                    r"(?P<test_case_id>.+) (?P<measurement>[0-9.]+) "
+                    r"(?P<result>pass|fail) (?P<units>\S+)",
+                    "hello world 1.3 pass s",
+                ),
+                {},
+            )
+        )
         self.assertEqual(
             action.logger.logs,
             [
@@ -185,8 +193,15 @@ class TestMonitorPatterns(LavaDispatcherTestCase):
         action.logger = RecordingLogger()
         action.level = "3.1"
         action.fixupdict = {"PASS": "pass"}
-        data = {"result": "PASS", "test_case_id": "hello world"}
-        self.assertTrue(action.check_patterns("test_result", MockConnection(data), {}))
+        self.assertTrue(
+            action.check_patterns(
+                "test_result",
+                MockConnection(
+                    r"(?P<test_case_id>.+) (?P<result>\S+)", "hello world PASS"
+                ),
+                {},
+            )
+        )
         self.assertEqual(
             action.logger.logs,
             [
@@ -210,8 +225,15 @@ class TestMonitorPatterns(LavaDispatcherTestCase):
         action.test_suite_name = "monitor-1"
         action.logger = RecordingLogger()
         action.level = "3.1"
-        data = {"result": "PASS", "test_case_id": "hello world"}
-        self.assertTrue(action.check_patterns("test_result", MockConnection(data), {}))
+        self.assertTrue(
+            action.check_patterns(
+                "test_result",
+                MockConnection(
+                    r"(?P<test_case_id>.+) (?P<result>\S+)", "hello world PASS"
+                ),
+                {},
+            )
+        )
         self.assertEqual(
             action.logger.logs,
             [
@@ -225,8 +247,16 @@ class TestMonitorPatterns(LavaDispatcherTestCase):
         action.test_suite_name = "monitor-1"
         action.logger = RecordingLogger()
         action.level = "3.1"
-        data = {"test_case_id": "hello world", "measurement": 45.6}
-        self.assertTrue(action.check_patterns("test_result", MockConnection(data), {}))
+        self.assertTrue(
+            action.check_patterns(
+                "test_result",
+                MockConnection(
+                    r"(?P<test_case_id>.+) (?P<measurement>[0-9.]+)",
+                    "hello world 45.6",
+                ),
+                {},
+            )
+        )
         self.assertEqual(
             action.logger.logs,
             [
@@ -251,8 +281,16 @@ class TestMonitorPatterns(LavaDispatcherTestCase):
         action.test_suite_name = "monitor-1"
         action.logger = RecordingLogger()
         action.level = "3.1"
-        data = {"test_case_id": "hello world", "measurement": 45.6, "units": "ms"}
-        self.assertTrue(action.check_patterns("test_result", MockConnection(data), {}))
+        self.assertTrue(
+            action.check_patterns(
+                "test_result",
+                MockConnection(
+                    r"(?P<test_case_id>.+) (?P<measurement>[0-9.]+) (?P<units>\S+)",
+                    "hello world 45.6 ms",
+                ),
+                {},
+            )
+        )
         self.assertEqual(
             action.logger.logs,
             [
@@ -272,6 +310,32 @@ class TestMonitorPatterns(LavaDispatcherTestCase):
                 ),
             ],
         )
+
+    def test_invalid_measurement_raises(self):
+        # A measurement that will not convert must raise TestError, matching
+        # the house behaviour in connection.py (not LAVABug, not a silent drop).
+        job = self.create_simple_job()
+        action = TestMonitorAction(job)
+        action.test_suite_name = "monitor-1"
+        action.logger = RecordingLogger()
+        action.level = "3.1"
+        conn = MockConnection(
+            r"(?P<test_case_id>.+) (?P<measurement>\S+) (?P<result>pass|fail)",
+            "hello world 5.5x pass",
+        )
+        with self.assertRaises(TestError):
+            action.check_patterns("test_result", conn, {})
+
+    def test_non_match_guard(self):
+        # monitor.py raises LAVABug if pexpect handed us something other than
+        # a re.Match.
+        job = self.create_simple_job()
+        action = TestMonitorAction(job)
+        action.logger = RecordingLogger()
+        conn = Mock()
+        conn.match = "not a match"
+        with self.assertRaises(LAVABug):
+            action.check_patterns("test_result", conn, {})
 
 
 class TestMonitorExpected(LavaDispatcherTestCase):
