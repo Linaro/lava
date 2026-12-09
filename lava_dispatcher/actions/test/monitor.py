@@ -75,7 +75,7 @@ class TestMonitorAction(ReportMixin):
             self.test_suite_name = self._normalize_monitor_name(monitor["name"])
             self.reports[self.test_suite_name] = {"results": self.report, "ran": False}
 
-            self.fixupdict = monitor.get("fixupdict")
+            self.fixupdict = monitor.get("fixupdict") or {}
 
             # pattern order is important because we want to match the end before
             # it can possibly get confused with a test result
