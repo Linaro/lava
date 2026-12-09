@@ -4,10 +4,42 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 import contextlib
+import os
+import posixpath
 from pathlib import Path
 
 from django.conf import settings
 from jinja2 import FileSystemLoader
+from jinja2.loaders import split_template_path
+
+
+class SearchPathLoader(FileSystemLoader):
+    """
+    A FileSystemLoader whose templates are also out of date when another
+    file of the search path now comes first.
+
+    FileSystemLoader only checks the mtime of the file a template was
+    loaded from. A template cached from a later directory (a default
+    device-type template in /usr/share) is then never replaced by a file
+    written to an earlier one (a device-type template set through the API,
+    in /etc) until the process restarts.
+    """
+
+    def get_source(self, environment, template):
+        contents, filename, up_to_date = super().get_source(environment, template)
+        pieces = split_template_path(template)
+
+        def first_on_path():
+            for searchpath in self.searchpath:
+                path = posixpath.join(searchpath, *pieces)
+                if os.path.isfile(path):
+                    return os.path.normpath(path)
+            return None
+
+        def check():
+            return up_to_date() and first_on_path() == filename
+
+        return contents, filename, check
 
 
 class File:
@@ -72,11 +104,11 @@ class File:
             raise NotImplementedError("Not available for this kind")
 
         if self.kind == "device":
-            return FileSystemLoader(
+            return SearchPathLoader(
                 self.KINDS["device"][0] + self.KINDS["device-type"][0]
             )
         elif self.kind == "device-type":
-            return FileSystemLoader(self.KINDS["device-type"][0])
+            return SearchPathLoader(self.KINDS["device-type"][0])
 
     def read(self, raising=True):
         for f in self.files:

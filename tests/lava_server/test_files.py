@@ -7,6 +7,7 @@
 import pytest
 from jinja2 import FileSystemLoader
 
+from lava_common.jinja import create_device_templates_env
 from lava_server.files import File
 
 
@@ -73,6 +74,30 @@ def test_file_device_type(mocker, tmp_path):
     assert File("device-type", "hello").exists() is True
     assert File("device-type", "hello").read() == "base"
     assert File("device-type", "hello").is_first() is False
+
+
+def test_file_device_type_cache(mocker, tmp_path):
+    mocker.patch(
+        "lava_server.files.File.KINDS",
+        {"device-type": ([str(tmp_path / "0"), str(tmp_path / "1")], "{name}.jinja2")},
+    )
+    # The scheduler's environment: templates are cached until out of date
+    env = create_device_templates_env(
+        loader=File("device-type").loader(), cache_size=-1
+    )
+    (tmp_path / "1").mkdir()
+    (tmp_path / "1" / "hello.jinja2").write_text("base", encoding="utf-8")
+    template = env.get_template("hello.jinja2")
+    assert template.render() == "base"
+    assert env.get_template("hello.jinja2") is template
+
+    # A version written to the first directory replaces the cached default
+    File("device-type", "hello").write("new version")
+    assert env.get_template("hello.jinja2").render() == "new version"
+
+    # and the default comes back when it is removed
+    File("device-type", "hello").write("")
+    assert env.get_template("hello.jinja2").render() == "base"
 
 
 def test_file_env(mocker, tmp_path):
