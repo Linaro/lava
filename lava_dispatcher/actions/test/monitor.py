@@ -11,7 +11,12 @@ from typing import TYPE_CHECKING
 import pexpect
 
 from lava_common.decorators import nottest
-from lava_common.exceptions import ConnectionClosedError, LAVABug, LAVATimeoutError
+from lava_common.exceptions import (
+    ConnectionClosedError,
+    LAVABug,
+    LAVATimeoutError,
+    TestError,
+)
 from lava_dispatcher.action import Pipeline
 from lava_dispatcher.actions.test.mixins import ReportMixin
 from lava_dispatcher.logical import RetryAction
@@ -161,13 +166,11 @@ class TestMonitorAction(ReportMixin):
                             "level": self.level,
                             "result": match["result"],
                         }
-                        if "measurement" in match:
-                            measurement = match["measurement"]
-                            if not isinstance(measurement, float):
-                                raise LAVABug(
-                                    f"Expected measurement to be float, got {measurement!r}"
-                                )
-                            results.update({"measurement": measurement})
+                        if (value := match.get("measurement")) is not None:
+                            try:
+                                results["measurement"] = float(value)
+                            except ValueError:
+                                raise TestError(f"Invalid measurement {value!r}")
                         if "units" in match:
                             results.update({"units": match["units"]})
                         if expected := monitor.get("expected"):
@@ -183,12 +186,18 @@ class TestMonitorAction(ReportMixin):
                         # remove special characters to form a valid test case id
                         case_id = re.sub(r"\W+", "_", case_id)
                         self.logger.debug("test_case_id: %s", case_id)
+                        try:
+                            measurement = float(match["measurement"])
+                        except ValueError:
+                            raise TestError(
+                                f"Invalid measurement {match['measurement']!r}"
+                            )
                         results = {
                             "definition": self.test_suite_name,
                             "case": case_id,
                             "level": self.level,
                             "result": "pass",
-                            "measurement": float(match["measurement"]),
+                            "measurement": measurement,
                         }
                         if "units" in match:
                             results.update({"units": match["units"]})
