@@ -21,9 +21,9 @@
 
 {% set base_kernel_args = base_kernel_args | default("consoleblank=0 earlycon") %}
 
-{% set booti_kernel_addr = booti_kernel_addr | default('0x01080000') %}
-{% set booti_ramdisk_addr = booti_ramdisk_addr | default('0x8000000') %}
-{% set booti_dtb_addr = booti_dtb_addr | default('0x1000000') %}
+{% set booti_kernel_addr = booti_kernel_addr | default('0x08000000') %}
+{% set booti_ramdisk_addr = booti_ramdisk_addr | default('0x18000000') %}
+{% set booti_dtb_addr = booti_dtb_addr | default('0x01000000') %}
 
 {% set bootz_kernel_addr = booti_kernel_addr %}
 {% set bootz_ramdisk_addr = booti_ramdisk_addr %}

@@ -1,5 +1,5 @@
 {% extends 'meson-g12-common.jinja2' %}
 
-{% set booti_kernel_addr = bootm_kernel_addr %}
-{% set booti_ramdisk_addr = bootm_ramdisk_addr %}
-{% set booti_dtb_addr = bootm_dtb_addr %}
+{% set booti_kernel_addr = booti_kernel_addr|default('0x08000000') %}
+{% set booti_ramdisk_addr = booti_ramdisk_addr|default('0x18000000') %}
+{% set booti_dtb_addr = booti_dtb_addr|default('0x01000000') %}

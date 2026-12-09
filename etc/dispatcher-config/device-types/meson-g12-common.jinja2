@@ -5,14 +5,17 @@
 {% set console_device = console_device|default('ttyAML0') %}
 {% set baud_rate = baud_rate|default(115200) %}
 
-{% set bootm_kernel_addr = '0x01080000' %}
-{% set bootm_dtb_addr = '0x01070000' %}
-{% set bootm_ramdisk_addr = '0x08000000' %}
+{# The kernel loads above the memory that the DT reserves for BL31 and
+   BL32 (0x05000000-0x07300000): from 0x01080000, below it, a kernel
+   (Image and BSS) can only be 63 MiB. #}
+{% set bootm_kernel_addr = bootm_kernel_addr|default('0x08000000') %}
+{% set bootm_dtb_addr = bootm_dtb_addr|default('0x01000000') %}
+{% set bootm_ramdisk_addr = bootm_ramdisk_addr|default('0x18000000') %}
 
 {% if use_mainline_uboot %}
-{% set booti_kernel_addr = '0x1080000' %}
-{% set booti_dtb_addr = '0x1000000' %}
-{% set booti_ramdisk_addr = '0x13000000' %}
+{% set booti_kernel_addr = booti_kernel_addr|default('0x08000000') %}
+{% set booti_dtb_addr = booti_dtb_addr|default('0x01000000') %}
+{% set booti_ramdisk_addr = booti_ramdisk_addr|default('0x18000000') %}
 
 {% set boot_character_delay = boot_character_delay | default(10) %}
 {% endif %}

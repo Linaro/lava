@@ -585,6 +585,47 @@ class TestUbootTemplates(BaseTemplateTest):
             template_dict["constants"]["u-boot"]["interrupt_ctrl_list"], ["c"]
         )
 
+    def test_meson_g12_addresses(self):
+        # The kernel loads above BL31/BL32's reserved memory
+        # (0x05000000-0x07300000), and the device dictionary can move it
+        default = {"kernel": "0x08000000", "dtb": "0x01000000", "ramdisk": "0x18000000"}
+        cases = [
+            ("meson-g12b-odroid-n2", "", ["bootm"]),
+            ("meson-g12a-x96-max", "", ["bootm"]),
+            ("meson-g12b-a311d-khadas-vim3", "", ["bootm", "booti"]),
+            (
+                "meson-sm1-khadas-vim3l",
+                "{% set use_mainline_uboot = true %}",
+                ["bootm", "booti"],
+            ),
+            ("meson-g12a-sei510", "", ["booti"]),
+            ("meson-sm1-sei610", "", ["booti"]),
+        ]
+        for device_type, extra, methods in cases:
+            for method in methods:
+                with self.subTest(device_type=device_type, method=method):
+                    data = f"{{% extends '{device_type}.jinja2' %}}\n{extra}"
+                    params = self.render_device_dictionary_from_text(data)[
+                        "parameters"
+                    ][method]
+                    self.assertEqual(
+                        {k: params[k] for k in default}, default, device_type
+                    )
+
+                    data += (
+                        f"\n{{% set {method}_kernel_addr = '0x20000000' %}}"
+                        f"\n{{% set {method}_dtb_addr = '0x1f000000' %}}"
+                        f"\n{{% set {method}_ramdisk_addr = '0x30000000' %}}"
+                    )
+                    params = self.render_device_dictionary_from_text(data)[
+                        "parameters"
+                    ][method]
+                    self.assertEqual(
+                        (params["kernel"], params["dtb"], params["ramdisk"]),
+                        ("0x20000000", "0x1f000000", "0x30000000"),
+                        device_type,
+                    )
+
     def test_rzn1d_template(self):
         data = """{% extends 'rzn1d.jinja2' %}"""
         template_dict = self.render_device_dictionary_from_text(data)
