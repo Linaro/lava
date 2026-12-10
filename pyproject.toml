@@ -342,3 +342,6 @@ max-line-length = 88
 
 [tool.djangofmt]
 profile = "django"
+
+[tool.mypy]
+warn_unreachable = true
