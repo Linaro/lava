@@ -103,10 +103,10 @@ class FlashPyOCDAction(Action):
             self.base_command.extend(["--uid", self.job.device["board_id"]])
         for action in self.get_namespace_keys("download-action"):
             pyocd_full_command = []
-            image_arg = self.get_namespace_data(
+            image_arg: str | None = self.get_namespace_data(
                 action="download-action", label=action, key="image_arg"
             )
-            action_arg = self.get_namespace_data(
+            action_arg: str | None = self.get_namespace_data(
                 action="download-action", label=action, key="file"
             )
             if image_arg:
