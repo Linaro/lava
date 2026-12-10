@@ -20,6 +20,8 @@ from lava_dispatcher.utils.strings import substitute
 from lava_dispatcher.utils.udev import WaitUSBSerialDeviceAction
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from lava_dispatcher.job import Job
 
 
@@ -28,7 +30,7 @@ class BootGDB(Action):
     description = "boot with gdb"
     summary = "boot with gdb"
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         self.pipeline.add_action(BootGDBRetry(self.job))
 
@@ -40,15 +42,15 @@ class BootGDBRetry(RetryAction):
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.gdb = None
-        self.gdb_connection = None
-        self.commands = []
-        self.arguments = []
+        self.gdb = "gdb"
+        self.gdb_connection: ShellSession | None = None
+        self.commands: list[str] = []
+        self.arguments: list[str] = []
         self.wait_before_continue = 0
-        self.container = None
-        self.devices = []
+        self.container: str | None = None
+        self.devices: list[str] = []
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         method = self.job.device["actions"]["boot"]["methods"]["gdb"]
         if "parameters" not in method:
@@ -88,14 +90,16 @@ class BootGDBRetry(RetryAction):
                 "Requesting a docker container while docker is not used for this device"
             )
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         if self.job.device.hard_reset_command:
             self.pipeline.add_action(ResetDevice(self.job))
         self.pipeline.add_action(WaitUSBSerialDeviceAction(self.job))
         self.pipeline.add_action(ConnectDevice(self.job))
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
 
         # Build the substitutions dictionary
@@ -131,7 +135,7 @@ class BootGDBRetry(RetryAction):
         # Start gdb
         self.logger.info("Starting gdb: %s", cmd)
         gdb = ShellSession(cmd, self.timeout, logger=self.logger)
-        gdb.prompt_str = "\\(gdb\\) "
+        gdb.prompt_str = ["\\(gdb\\) "]
         self.gdb_connection = gdb
         self.gdb_connection.wait()
 
@@ -150,7 +154,11 @@ class BootGDBRetry(RetryAction):
 
         return connection
 
-    def cleanup(self, connection):
+    def cleanup(
+        self,
+        connection: ShellSession | None,
+        max_end_time: float | None = None,
+    ) -> None:
         if self.gdb_connection is None:
             return
         if self.gdb_connection.raw_connection.isalive():
