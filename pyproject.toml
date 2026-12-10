@@ -31,7 +31,8 @@ classifiers = [
 dynamic = [ "version" ]
 dependencies = [
   "pyyaml",
-  "sentry-sdk",
+  # 3.x sends user info, cookies and HTTP bodies by default, 2.x did not.
+  "sentry-sdk<3",
   "voluptuous",
 ]
 optional-dependencies.coordinator = []
@@ -44,9 +45,9 @@ optional-dependencies.dev = [
   "pre-commit==4.7.0",
   "pylint",
   "pylint-django",
-  "pyproject-fmt==2.30.3",
-  "pyrefly==1.4.0",
-  "ruff==0.17.1",
+  "pyproject-fmt==2.31.4",
+  "pyrefly==1.5.3",
+  "ruff==0.17.6",
   "types-pexpect",
   "types-pyyaml",
   "types-requests",
