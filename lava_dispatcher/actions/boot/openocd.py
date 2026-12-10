@@ -63,7 +63,7 @@ class FlashOpenOCDAction(Action):
         # job definition
         substitutions = {}
         for action in self.get_namespace_keys("download-action"):
-            filename = self.get_namespace_data(
+            filename: str | None = self.get_namespace_data(
                 action="download-action", label=action, key="file"
             )
             if filename is None:
