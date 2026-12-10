@@ -12,7 +12,10 @@ from lava_dispatcher.action import Action, Pipeline
 from lava_dispatcher.power import PowerOff, PowerOn
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from lava_dispatcher.job import Job
+    from lava_dispatcher.shell import ShellSession
 
 
 class RecoveryBootAction(Action):
@@ -20,7 +23,7 @@ class RecoveryBootAction(Action):
     description = "handle entering and leaving recovery mode"
     summary = "boot into or out of recovery mode"
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         """
         PowerOff commands will include recovery mode switching commands
         so that when jobs end, the device is available.
@@ -52,12 +55,12 @@ class SwitchRecoveryCommand(Action):
     description = "call commands to switch device into and out of recovery"
     summary = "execute recovery mode commands"
 
-    def __init__(self, job: Job, mode):
+    def __init__(self, job: Job, mode: str):
         super().__init__(job)
-        self.recovery = []
+        self.recovery: dict[str, Any] = {}
         self.mode = mode
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         self.recovery = self.job.device["actions"]["deploy"]["methods"]["recovery"]
         if "commands" not in self.recovery:
@@ -66,7 +69,9 @@ class SwitchRecoveryCommand(Action):
         if not command:
             self.errors_add("Unable to find %s recovery command" % self.mode)
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         command = self.recovery["commands"][self.mode]
         self.logger.info("Switching using '%s' recovery command", self.mode)
