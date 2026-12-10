@@ -10,6 +10,8 @@ from pathlib import Path
 
 from django.conf import settings
 from jinja2 import FileSystemLoader
+
+# Not publicly exported but stable since 2.11 and used by FileSystemLoader
 from jinja2.loaders import split_template_path
 
 
@@ -37,7 +39,9 @@ class SearchPathLoader(FileSystemLoader):
             return None
 
         def check():
-            return up_to_date() and first_on_path() == filename
+            # FileSystemLoader only normalizes the returned filename since
+            # jinja2 3.1, so normalize it here as well
+            return up_to_date() and first_on_path() == os.path.normpath(filename)
 
         return contents, filename, check
 

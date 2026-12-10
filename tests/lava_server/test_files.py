@@ -5,10 +5,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import pytest
-from jinja2 import FileSystemLoader
 
 from lava_common.jinja import create_device_templates_env
-from lava_server.files import File
+from lava_server.files import File, SearchPathLoader
 
 
 def test_file_device(mocker, tmp_path):
@@ -32,7 +31,9 @@ def test_file_device(mocker, tmp_path):
     ret = File("device").list("*.yaml")
     assert len(ret) == 0
 
-    assert isinstance(File("device").loader(), FileSystemLoader) is True
+    # A plain FileSystemLoader would pass an isinstance check while losing
+    # this fix, so compare the exact class.
+    assert type(File("device").loader()) is SearchPathLoader  # pylint: disable=unidiomatic-typecheck
     assert File("device").loader().searchpath == [
         str(tmp_path / "devices"),
         str(tmp_path / "device-types"),

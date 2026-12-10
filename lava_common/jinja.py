@@ -47,6 +47,8 @@ def create_device_templates_env(
         autoescape=False,
         trim_blocks=True,
         cache_size=cache_size,
+        # SearchPathLoader relies on auto_reload to refresh cached templates
+        auto_reload=True,
     )
     new_env.filters["shlex_quote"] = shlex_quote
     new_env.filters["yaml_quote"] = yaml_quote_undefined
