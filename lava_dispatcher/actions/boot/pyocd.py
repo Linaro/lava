@@ -8,7 +8,7 @@ from __future__ import annotations
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
-from lava_common.exceptions import InfrastructureError, JobError
+from lava_common.exceptions import InfrastructureError, JobError, LAVABug
 from lava_common.utils import binary_version
 from lava_dispatcher.action import Action, Pipeline
 from lava_dispatcher.connections.serial import ConnectDevice
@@ -19,7 +19,10 @@ from lava_dispatcher.utils.strings import substitute
 from lava_dispatcher.utils.udev import WaitDeviceBoardID
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from lava_dispatcher.job import Job
+    from lava_dispatcher.shell import ShellSession
 
 
 class BootPyOCD(RetryAction):
@@ -27,7 +30,7 @@ class BootPyOCD(RetryAction):
     description = "boot pyocd image with retry"
     summary = "boot pyocd image with retry"
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         self.pipeline.add_action(BootPyOCDRetry(self.job))
 
@@ -37,7 +40,7 @@ class BootPyOCDRetry(RetryAction):
     description = "boot pyocd image using the command line interface"
     summary = "boot pyocd image"
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         method_params = self.job.device["actions"]["boot"]["methods"]["pyocd"][
             "parameters"
@@ -61,8 +64,8 @@ class FlashPyOCDAction(Action):
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.base_command = []
-        self.exec_list = []
+        self.base_command: list[str] = []
+        self.exec_list: list[list[str]] = []
 
     @classmethod
     def find_pyocd_binary(cls) -> tuple[str, str]:
@@ -71,7 +74,7 @@ class FlashPyOCDAction(Action):
 
         return "pyocd", which("pyocd")
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         boot = self.job.device["actions"]["boot"]["methods"]["pyocd"]
         pyocd_binary = boot["parameters"]["command"]
@@ -109,6 +112,8 @@ class FlashPyOCDAction(Action):
             action_arg: str | None = self.get_namespace_data(
                 action="download-action", label=action, key="file"
             )
+            if action_arg is None:
+                raise LAVABug(f"File {action!r} not downloaded")
             if image_arg:
                 if not isinstance(image_arg, str):
                     self.errors_add("image_arg is not a string (try quoting it)")
@@ -130,7 +135,9 @@ class FlashPyOCDAction(Action):
                 pre_os_command = [pre_os_command]
             self.exec_list.append(pre_os_command)
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         for pyocd_command in self.exec_list:
             pyocd = " ".join(pyocd_command)
