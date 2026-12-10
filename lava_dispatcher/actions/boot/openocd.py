@@ -18,7 +18,10 @@ from lava_dispatcher.utils.strings import substitute
 from lava_dispatcher.utils.udev import WaitDeviceBoardID
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from lava_dispatcher.job import Job
+    from lava_dispatcher.shell import ShellSession
 
 
 class BootOpenOCDRetry(RetryAction):
@@ -26,7 +29,7 @@ class BootOpenOCDRetry(RetryAction):
     description = "boot openocd image using the command line interface"
     summary = "boot openocd image"
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         if self.job.device.hard_reset_command:
             self.pipeline.add_action(ResetDevice(self.job))
@@ -44,10 +47,10 @@ class FlashOpenOCDAction(Action):
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.base_command = []
-        self.exec_list = []
+        self.base_command: list[str] = []
+        self.exec_list: list[list[str]] = []
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         boot = self.job.device["actions"]["boot"]["methods"]["openocd"]
         openocd_binary = boot["parameters"]["command"]
@@ -61,7 +64,7 @@ class FlashOpenOCDAction(Action):
 
         # Build the substitutions dictionary and set cfg script based on
         # job definition
-        substitutions = {}
+        substitutions: dict[str, str] = {}
         for action in self.get_namespace_keys("download-action"):
             filename: str | None = self.get_namespace_data(
                 action="download-action", label=action, key="file"
@@ -109,7 +112,9 @@ class FlashOpenOCDAction(Action):
         if not self.exec_list:
             self.errors_add("No OpenOCD command to execute")
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         for openocd_command in self.exec_list:
             self.run_cmd(openocd_command)
