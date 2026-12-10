@@ -713,8 +713,8 @@ class CompressRamdisk(Action):
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.mkimage_arch = None
-        self.add_header = None
+        self.mkimage_arch: str | None = None
+        self.add_header: str | None = None
         self.skip = False
 
     def validate(self) -> None:
@@ -1265,8 +1265,8 @@ class ApplyOverlayAvh(Action):
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.storage_file = None
-        self.root_partition = None
+        self.storage_file: str | None = None
+        self.root_partition: str | None = None
 
     def validate(self) -> None:
         super().validate()
