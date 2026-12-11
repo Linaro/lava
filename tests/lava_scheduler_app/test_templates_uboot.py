@@ -632,8 +632,14 @@ class TestUbootTemplates(BaseTemplateTest):
         default = {"kernel": "0x82000000", "dtb": "0x90000000", "ramdisk": "0x90080000"}
         cases = [
             ("k3-am625-sk", "ttyS2"),
+            ("k3-am625-beagleplay", "ttyS2"),
+            ("k3-am62a7-sk", "ttyS2"),
+            ("k3-am62l3-evm", "ttyS0"),
             ("k3-am62p5-sk", "ttyS2"),
             ("k3-am642-sk", "ttyS2"),
+            ("k3-am67a-beagley-ai", "ttyS2"),
+            ("k3-j721e-beagleboneai64", "ttyS2"),
+            ("k3-j721e-sk", "ttyS2"),
         ]
         for device_type, console in cases:
             with self.subTest(device_type=device_type):
