@@ -8,9 +8,15 @@
 
 {% set uboot_ramdisk_format = uboot_ramdisk_format|default('raw') %}
 
-{% set booti_kernel_addr = booti_kernel_addr|default('${kernel_addr_r}') %}
-{% set booti_ramdisk_addr = booti_ramdisk_addr|default('${ramdisk_addr_r}') %}
-{% set booti_dtb_addr = booti_dtb_addr|default('${fdt_addr_r}') %}
+{#
+ # TI's U-Boot environment (ti_common.env) sets kernel_addr_r, fdt_addr_r and
+ # ramdisk_addr_r to 0x82000000, 0x88000000 and 0x88080000, which leaves the
+ # kernel (Image and BSS) only 96 MiB. Load the DTB and ramdisk at 0x90000000
+ # instead, leaving the kernel 224 MiB.
+ #}
+{% set booti_kernel_addr = booti_kernel_addr|default('0x82000000') %}
+{% set booti_dtb_addr = booti_dtb_addr|default('0x90000000') %}
+{% set booti_ramdisk_addr = booti_ramdisk_addr|default('0x90080000') %}
 
 {% set bootm_kernel_addr = bootm_kernel_addr|default(booti_kernel_addr) %}
 {% set bootm_ramdisk_addr = bootm_ramdisk_addr|default(booti_ramdisk_addr) %}

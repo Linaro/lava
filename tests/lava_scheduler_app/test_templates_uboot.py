@@ -626,6 +626,44 @@ class TestUbootTemplates(BaseTemplateTest):
                         device_type,
                     )
 
+    def test_k3_addresses(self):
+        # k3-common leaves the kernel 224 MiB below the DTB, and the device
+        # dictionary can move the three
+        default = {"kernel": "0x82000000", "dtb": "0x90000000", "ramdisk": "0x90080000"}
+        cases = [
+            ("k3-am62p5-sk", "ttyS2"),
+            ("k3-am642-sk", "ttyS2"),
+        ]
+        for device_type, console in cases:
+            with self.subTest(device_type=device_type):
+                data = f"{{% extends '{device_type}.jinja2' %}}"
+                template_dict = self.render_device_dictionary_from_text(data)
+                params = template_dict["parameters"]["booti"]
+                self.assertEqual({k: params[k] for k in default}, default)
+                commands = template_dict["actions"]["boot"]["methods"]["u-boot"][
+                    "ramdisk"
+                ]["commands"]
+                self.assertEqual(
+                    template_dict["actions"]["deploy"]["parameters"]["add_header"],
+                    "raw",
+                )
+                bootargs = [c for c in commands if c.startswith("setenv bootargs ")]
+                self.assertEqual(len(bootargs), 1)
+                self.assertIn(f"'console={console},115200n8 ", bootargs[0])
+
+                data += (
+                    "\n{% set booti_kernel_addr = '0x84000000' %}"
+                    "\n{% set booti_dtb_addr = '0x88000000' %}"
+                    "\n{% set booti_ramdisk_addr = '0x88080000' %}"
+                )
+                params = self.render_device_dictionary_from_text(data)["parameters"][
+                    "booti"
+                ]
+                self.assertEqual(
+                    (params["kernel"], params["dtb"], params["ramdisk"]),
+                    ("0x84000000", "0x88000000", "0x88080000"),
+                )
+
     def test_rzn1d_template(self):
         data = """{% extends 'rzn1d.jinja2' %}"""
         template_dict = self.render_device_dictionary_from_text(data)
