@@ -631,6 +631,7 @@ class TestUbootTemplates(BaseTemplateTest):
         # dictionary can move the three
         default = {"kernel": "0x82000000", "dtb": "0x90000000", "ramdisk": "0x90080000"}
         cases = [
+            ("k3-am625-sk", "ttyS2"),
             ("k3-am62p5-sk", "ttyS2"),
             ("k3-am642-sk", "ttyS2"),
         ]
