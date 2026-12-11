@@ -314,11 +314,11 @@ class TestUbootAction(LavaDispatcherTestCase):
             "setenv autoload no",
             "dhcp",
             "setenv serverip {SERVER_IP}",
-            "tftp {KERNEL_ADDR} {KERNEL}",
-            "tftp {RAMDISK_ADDR} {RAMDISK}",
-            "tftp {TEE_ADDR} {TEE}",
+            "tftpboot {KERNEL_ADDR} {KERNEL}",
+            "tftpboot {RAMDISK_ADDR} {RAMDISK}",
+            "tftpboot {TEE_ADDR} {TEE}",
             "setenv initrd_size ${filesize}",
-            "tftp {DTB_ADDR} {DTB}",
+            "tftpboot {DTB_ADDR} {DTB}",
             "fdt addr {DTB_BASE_ADDR}",
             "fdt resize {DTB_BASE_RESIZE}",
             "{APPLY_DTBO_COMMANDS}",
@@ -332,9 +332,9 @@ class TestUbootAction(LavaDispatcherTestCase):
             "setenv autoload no",
             "dhcp",
             "setenv serverip 192.168.0.2",
-            "tftp ${loadaddr} zImage",
+            "tftpboot ${loadaddr} zImage",
             "setenv initrd_size ${filesize}",
-            "tftp ${fdt_addr} dtb",
+            "tftpboot ${fdt_addr} dtb",
             "setenv bootargs 'console=ttymxc0,115200 earlycon=ec_imx6q,0x30860000,115200n8 root=/dev/nfs rw nfsroot={NFS_SERVER_IP}:{NFSROOTFS},tcp,hard,v3  ip=dhcp'",
             "bootz ${loadaddr} - ${fdt_addr}",
         ]
@@ -398,15 +398,15 @@ class TestUbootAction(LavaDispatcherTestCase):
             "setenv autoload no",
             "dhcp",
             "setenv serverip {SERVER_IP}",
-            "tftp {KERNEL_ADDR} {KERNEL}",
-            "tftp {RAMDISK_ADDR} {RAMDISK}",
-            "tftp {TEE_ADDR} {TEE}",
+            "tftpboot {KERNEL_ADDR} {KERNEL}",
+            "tftpboot {RAMDISK_ADDR} {RAMDISK}",
+            "tftpboot {TEE_ADDR} {TEE}",
             "setenv initrd_size ${filesize}",
-            "tftp {DTB_ADDR} {DTB}",
+            "tftpboot {DTB_ADDR} {DTB}",
             "fdt addr {DTB_BASE_ADDR}",
             "fdt resize {DTB_BASE_RESIZE}",
             "{APPLY_DTBO_COMMANDS}",
-            "tftp {DTBO_ADDR} {DTBO0}",
+            "tftpboot {DTBO_ADDR} {DTBO0}",
             "fdt apply {DTBO_ADDR}",
             "setenv bootargs 'console=ttymxc0,115200 earlycon=ec_imx6q,0x30860000,115200n8 root=/dev/nfs rw nfsroot={NFS_SERVER_IP}:{NFSROOTFS},tcp,hard,v3  ip=dhcp'",
             "{BOOTX}",
@@ -418,12 +418,12 @@ class TestUbootAction(LavaDispatcherTestCase):
             "setenv autoload no",
             "dhcp",
             "setenv serverip 192.168.0.2",
-            "tftp ${loadaddr} zImage",
+            "tftpboot ${loadaddr} zImage",
             "setenv initrd_size ${filesize}",
-            "tftp ${fdt_addr} dtb",
+            "tftpboot ${fdt_addr} dtb",
             "fdt addr ${fdt_addr}",
             "fdt resize 1048576",
-            "tftp 0x93c00000 dtbo0",
+            "tftpboot 0x93c00000 dtbo0",
             "fdt apply 0x93c00000",
             "setenv bootargs 'console=ttymxc0,115200 earlycon=ec_imx6q,0x30860000,115200n8 root=/dev/nfs rw nfsroot={NFS_SERVER_IP}:{NFSROOTFS},tcp,hard,v3  ip=dhcp'",
             "bootz ${loadaddr} - ${fdt_addr}",
@@ -504,11 +504,11 @@ class TestUbootAction(LavaDispatcherTestCase):
 
         commands = params["u-boot"]["ramdisk"]["commands"]
         self.assertIs(type(commands), list)
-        self.assertIn("tftp 0x83000000 zImage", commands)
-        self.assertIn("tftp 0x83000000 initrd.gz", commands)
+        self.assertIn("tftpboot 0x83000000 zImage", commands)
+        self.assertIn("tftpboot 0x83000000 initrd.gz", commands)
         self.assertIn("setenv initrd_size ${filesize}", commands)
-        self.assertIn("tftp 0x88000000 broken.dtb", commands)
-        self.assertIn("tftp 0x83000000 uTee", commands)
+        self.assertIn("tftpboot 0x88000000 broken.dtb", commands)
+        self.assertIn("tftpboot 0x83000000 uTee", commands)
         self.assertNotIn("setenv kernel_addr_r '{KERNEL_ADDR}'", commands)
         self.assertNotIn("setenv initrd_addr_r '{RAMDISK_ADDR}'", commands)
         self.assertNotIn("setenv fdt_addr_r '{DTB_ADDR}'", commands)
@@ -586,11 +586,11 @@ class TestUbootAction(LavaDispatcherTestCase):
 
         commands = params["u-boot"]["ramdisk"]["commands"]
         self.assertIs(type(commands), list)
-        self.assertIn("tftp 0x83000000 zImage", commands)
-        self.assertNotIn("tftp 0x83000000 {RAMDISK}", commands)
-        self.assertNotIn("tftp 0x83000000 ", commands)
+        self.assertIn("tftpboot 0x83000000 zImage", commands)
+        self.assertNotIn("tftpboot 0x83000000 {RAMDISK}", commands)
+        self.assertNotIn("tftpboot 0x83000000 ", commands)
         self.assertIn("setenv initrd_size ${filesize}", commands)
-        self.assertIn("tftp 0x88000000 broken.dtb", commands)
+        self.assertIn("tftpboot 0x88000000 broken.dtb", commands)
         self.assertNotIn("setenv kernel_addr_r '{KERNEL_ADDR}'", commands)
         self.assertNotIn("setenv initrd_addr_r '{RAMDISK_ADDR}'", commands)
         self.assertNotIn("setenv fdt_addr_r '{DTB_ADDR}'", commands)
@@ -651,11 +651,11 @@ class TestUbootAction(LavaDispatcherTestCase):
         )
         commands = params["u-boot"]["ramdisk"]["commands"]
         self.assertIs(type(commands), list)
-        self.assertIn("tftp 0x83000000 zImage", commands)
-        self.assertNotIn("tftp 0x83000000 {TEE}", commands)
-        self.assertNotIn("tftp 0x83000000 ", commands)
+        self.assertIn("tftpboot 0x83000000 zImage", commands)
+        self.assertNotIn("tftpboot 0x83000000 {TEE}", commands)
+        self.assertNotIn("tftpboot 0x83000000 ", commands)
         self.assertIn("setenv initrd_size ${filesize}", commands)
-        self.assertIn("tftp 0x88000000 broken.dtb", commands)
+        self.assertIn("tftpboot 0x88000000 broken.dtb", commands)
         self.assertNotIn("setenv kernel_addr_r '{KERNEL_ADDR}'", commands)
         self.assertNotIn("setenv initrd_addr_r '{RAMDISK_ADDR}'", commands)
         self.assertNotIn("setenv fdt_addr_r '{DTB_ADDR}'", commands)

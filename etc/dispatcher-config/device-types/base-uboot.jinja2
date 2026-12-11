@@ -15,18 +15,18 @@
 {% if append_dtb %}
   {% set uboot_load_fdt = [] %}
 {% else %}
-  {% set uboot_load_fdt = [uboot_load_fdt|default("tftp {DTB_ADDR} {DTB}")] %}
+  {% set uboot_load_fdt = [uboot_load_fdt|default("tftpboot {DTB_ADDR} {DTB}")] %}
 {% endif %}
 
 {% set base_uboot_tftp_commands = uboot_tftp_commands|default([
-    "tftp {KERNEL_ADDR} {KERNEL}",
-    "tftp {RAMDISK_ADDR} {RAMDISK}",
-    "tftp {TEE_ADDR} {TEE}",
+    "tftpboot {KERNEL_ADDR} {KERNEL}",
+    "tftpboot {RAMDISK_ADDR} {RAMDISK}",
+    "tftpboot {TEE_ADDR} {TEE}",
     "setenv initrd_size ${filesize}"] + uboot_load_fdt)
 -%}
 
 {% set apply_dtbo_commands = apply_dtbo_commands|default([
-    "tftp {DTBO_ADDR} {DTBO}",
+    "tftpboot {DTBO_ADDR} {DTBO}",
     "fdt apply {DTBO_ADDR}"])
 -%}
 {% set uboot_load_dtbo = [
@@ -279,7 +279,7 @@ actions:
         fit:
           commands:
           - "{{ (base_uboot_commands + base_uboot_dhcp_command)|join('"\n          - "') }}"
-          - "tftp {KERNEL_ADDR} {KERNEL}"
+          - "tftpboot {KERNEL_ADDR} {KERNEL}"
           - "setenv bootargs '{{ console_device }}{{ baud_rate }} rootfstype=ramfs {{ base_kernel_args }}'"
           - "bootm {KERNEL_ADDR}{% if bootm_device_tree_config %}#conf@{{ bootm_device_tree_config }}{% endif %}"
 {% endif %}
