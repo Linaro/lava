@@ -6,7 +6,6 @@
 
 import json
 
-import rest_framework_filters as filters
 from django.contrib.auth.models import Group, Permission, User
 from django.db import connections
 from django_filters.filters import CharFilter
@@ -14,8 +13,8 @@ from django_filters.filters import CharFilter
 # Raised by the metadata filters below: unlike django.core ValidationError,
 # rest_framework's version is turned into a 400 response by DRF.
 from rest_framework.exceptions import ValidationError
-from rest_framework_filters.filters import RelatedFilter
 
+from lava_rest_app.filterset import FilterSet, RelatedFilter
 from lava_results_app.models import TestCase, TestSet, TestSuite
 from lava_scheduler_app.models import (
     Alias,
@@ -34,7 +33,7 @@ from lava_scheduler_app.models import (
 )
 
 
-class GroupFilter(filters.FilterSet):
+class GroupFilter(FilterSet):
     class Meta:
         model = Group
         fields = {
@@ -42,7 +41,7 @@ class GroupFilter(filters.FilterSet):
         }
 
 
-class UserFilter(filters.FilterSet):
+class UserFilter(FilterSet):
     group = RelatedFilter(
         GroupFilter, field_name="groups", queryset=Group.objects.all()
     )
@@ -62,7 +61,7 @@ class UserFilter(filters.FilterSet):
         }
 
 
-class PermissionFilter(filters.FilterSet):
+class PermissionFilter(FilterSet):
     class Meta:
         model = Permission
         fields = {
@@ -77,7 +76,7 @@ class PermissionFilter(filters.FilterSet):
         }
 
 
-class ArchitectureFilter(filters.FilterSet):
+class ArchitectureFilter(FilterSet):
     class Meta:
         model = Architecture
         fields = {
@@ -85,7 +84,7 @@ class ArchitectureFilter(filters.FilterSet):
         }
 
 
-class ProcessorFamilyFilter(filters.FilterSet):
+class ProcessorFamilyFilter(FilterSet):
     class Meta:
         model = ProcessorFamily
         fields = {
@@ -93,7 +92,7 @@ class ProcessorFamilyFilter(filters.FilterSet):
         }
 
 
-class AliasFilter(filters.FilterSet):
+class AliasFilter(FilterSet):
     class Meta:
         model = Alias
         fields = {
@@ -101,13 +100,13 @@ class AliasFilter(filters.FilterSet):
         }
 
 
-class BitWidthFilter(filters.FilterSet):
+class BitWidthFilter(FilterSet):
     class Meta:
         model = BitWidth
         fields = {"width": ["exact", "in"]}
 
 
-class CoreFilter(filters.FilterSet):
+class CoreFilter(FilterSet):
     class Meta:
         model = Core
         fields = {
@@ -115,7 +114,7 @@ class CoreFilter(filters.FilterSet):
         }
 
 
-class TagFilter(filters.FilterSet):
+class TagFilter(FilterSet):
     class Meta:
         model = Tag
         fields = {
@@ -139,7 +138,7 @@ class TagFilter(filters.FilterSet):
         }
 
 
-class JobFailureTagFilter(filters.FilterSet):
+class JobFailureTagFilter(FilterSet):
     class Meta:
         model = JobFailureTag
         fields = {
@@ -155,7 +154,7 @@ class JobFailureTagFilter(filters.FilterSet):
         }
 
 
-class WorkerFilter(filters.FilterSet):
+class WorkerFilter(FilterSet):
     health = CharFilter(method="filter_health")
     state = CharFilter(method="filter_state")
 
@@ -204,7 +203,7 @@ class WorkerFilter(filters.FilterSet):
         }
 
 
-class DeviceTypeFilter(filters.FilterSet):
+class DeviceTypeFilter(FilterSet):
     architecture = RelatedFilter(
         ArchitectureFilter,
         field_name="architecture",
@@ -262,7 +261,7 @@ class DeviceTypeFilter(filters.FilterSet):
         }
 
 
-class DeviceFilter(filters.FilterSet):
+class DeviceFilter(FilterSet):
     device_type = RelatedFilter(
         DeviceTypeFilter, field_name="device_type", queryset=DeviceType.objects.all()
     )
@@ -482,7 +481,7 @@ class MetadataFilterMixin:
         return value
 
 
-class TestJobFilter(MetadataFilterMixin, filters.FilterSet):
+class TestJobFilter(MetadataFilterMixin, FilterSet):
     requested_device_type = RelatedFilter(
         DeviceTypeFilter,
         field_name="requested_device_type",
@@ -619,7 +618,7 @@ class TestJobFilter(MetadataFilterMixin, filters.FilterSet):
         }
 
 
-class TestSuiteFilter(filters.FilterSet):
+class TestSuiteFilter(FilterSet):
     class Meta:
         model = TestSuite
         fields = {
@@ -628,7 +627,7 @@ class TestSuiteFilter(filters.FilterSet):
         }
 
 
-class TestSetFilter(filters.FilterSet):
+class TestSetFilter(FilterSet):
     suite = RelatedFilter(
         "TestSuiteFilter", field_name="suite", queryset=TestSuite.objects.all()
     )
@@ -641,7 +640,7 @@ class TestSetFilter(filters.FilterSet):
         }
 
 
-class TestCaseFilter(filters.FilterSet):
+class TestCaseFilter(FilterSet):
     result = CharFilter(method="filter_result")
     suite = RelatedFilter(
         "TestSuiteFilter", field_name="suite", queryset=TestSuite.objects.all()
@@ -682,7 +681,7 @@ class TestCaseFilter(filters.FilterSet):
         }
 
 
-class GroupDeviceTypePermissionFilter(filters.FilterSet):
+class GroupDeviceTypePermissionFilter(FilterSet):
     device_type = RelatedFilter(
         DeviceTypeFilter, field_name="devicetype", queryset=DeviceType.objects.all()
     )
@@ -696,7 +695,7 @@ class GroupDeviceTypePermissionFilter(filters.FilterSet):
         exclude = {}
 
 
-class GroupDevicePermissionFilter(filters.FilterSet):
+class GroupDevicePermissionFilter(FilterSet):
     device = RelatedFilter(
         DeviceFilter, field_name="device", queryset=DeviceType.objects.all()
     )

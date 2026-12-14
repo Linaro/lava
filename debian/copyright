@@ -20,6 +20,12 @@ Copyright: 2013 The Distro Tracker Developers
            2016 Neil Williams
 License: GPL-2.0+
 
+Files: lava_rest_app/filterset.py
+Copyright: 2013-2015 Philip Neustrom <philipn@gmail.com>
+           2016-2020 Ryan P Kilby <kilbyr@gmail.com>
+           2026 Linaro Limited
+License: Expat
+
 Files: setup.py
  share/check-devices.py
  share/download-test-suites-api.py
