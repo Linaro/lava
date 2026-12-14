@@ -203,9 +203,11 @@ class ShellSession:
             # FIXME: deliberately closing the connection (and starting a new one) needs to be supported.
             raise ConnectionClosedError("Connection closed")
 
-    def send(self, character: str, disconnecting: bool = False) -> None:
+    def send(
+        self, character: str, disconnecting: bool = False, delay: float = 0.0
+    ) -> None:
         if self.connected:
-            self._send_wrapper(character)
+            self._send_wrapper(character, delay=delay)
         elif not disconnecting:
             raise LAVABug("send")
 

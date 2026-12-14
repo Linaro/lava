@@ -17,15 +17,16 @@ from lava_dispatcher.shell import ShellSession
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from typing import Any
 
     from lava_dispatcher.job import Job
 
 
 class MovementMenu:
-    def __init__(self):
+    def __init__(self) -> None:
         self.start_pos = 0
-        self.label = None
-        self.down_command = None
+        self.label: str | None = None
+        self.down_command: str | None = None
 
 
 class MenuInterrupt(Action):
@@ -35,20 +36,20 @@ class MenuInterrupt(Action):
 
     def __init__(self, job: Job):
         super().__init__(job)
-        self.interrupt_prompt = None
-        self.interrupt_string = None
+        self.interrupt_prompt: str | None = None
+        self.interrupt_string: str | None = None
 
 
 class SelectorMenu:
-    def __init__(self):
+    def __init__(self) -> None:
         self.item_markup: Sequence[str] = ()
         self.item_class: str = ""
         self.separator: str = ""
         self.label_class: str = ""
-        self.prompt = None  # initial prompt
+        self.prompt: str | None = None  # initial prompt
 
     @property
-    def pattern(self):
+    def pattern(self) -> str:
         """
         This particular pattern property assumes something like:
         [2] Shell
@@ -58,7 +59,7 @@ class SelectorMenu:
         """
         return f"{re.escape(self.item_markup[0])}([{self.item_class}]+){re.escape(self.item_markup[1])}{self.separator}([{self.label_class}]*)"
 
-    def select(self, output, label):
+    def select(self, output: str, label: str) -> str | None:
         output_list = output.split("\n")
         for line in output_list[
             ::-1
@@ -72,7 +73,12 @@ class SelectorMenu:
 
 
 class MenuSession(ShellSession):
-    def wait(self, max_end_time=None):
+    def wait(
+        self,
+        max_end_time: float | None = None,
+        max_searchwindowsize: bool = False,
+        job_error_message: str | None = None,
+    ) -> int:
         """
         Simple wait without sendling blank lines as that causes the menu
         to advance without data which can cause blank entries and can cause
@@ -81,13 +87,16 @@ class MenuSession(ShellSession):
         while True:
             try:
                 with self._expect_exc_wrapper():
-                    self.raw_connection.expect(
-                        self.prompt_str, timeout=self.timeout.duration
+                    prompt_expect: list[Any] = list(self.prompt_str)
+                    return self.raw_connection.expect(
+                        prompt_expect, timeout=self.timeout.duration
                     )
             except pexpect.TIMEOUT:
                 raise JobError("wait for prompt timed out")
             else:
                 break
+
+        return 0
 
 
 class MenuConnect(ConnectDevice):
@@ -102,11 +111,13 @@ class MenuConnect(ConnectDevice):
 
     session_class = MenuSession
 
-    def validate(self):
+    def validate(self) -> None:
         if self.job.device.connect_command == "":
             self.errors_add("Unable to connect to device")
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         if not connection:
             raise LAVABug("%s needs a Connection")
@@ -127,7 +138,9 @@ class MenuReset(ConnectDevice):
 
     session_class = ShellSession
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         if not connection:
             raise LAVABug("%s needs a Connection")
@@ -145,13 +158,13 @@ class SelectorMenuAction(Action):
     def __init__(self, job: Job):
         super().__init__(job)
         self.selector = SelectorMenu()
-        self.items = []
-        self.line_sep = None
+        self.items: list[dict[str, Any]] = []
+        self.line_sep: str | None = None
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         # check for allowed items, error if any are unrecognised
-        item_keys = {}
+        item_keys: dict[str, None] = {}
         if not isinstance(self.items, list):
             self.errors_add("menu sequence must be a list")
         for item in self.items:
@@ -169,12 +182,14 @@ class SelectorMenuAction(Action):
         if disallowed:
             self.errors_add("Unable to recognise item %s" % disallowed)
 
-    def _change_prompt(self, connection, change):
+    def _change_prompt(self, connection: ShellSession, change: bool) -> None:
         if change:
             self.logger.debug("Changing menu prompt to '%s'", connection.prompt_str)
             connection.wait()  # call MenuSession::wait directly for a tighter loop
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         """
         iterate through the menu sequence:
         items: select
@@ -200,7 +215,7 @@ class SelectorMenuAction(Action):
                     change_prompt = True
                 if "items" in block["select"]:
                     for selector in block["select"]["items"]:
-                        menu_text = connection.raw_connection.before
+                        menu_text = connection.raw_connection.before or ""
                         action = self.selector.select(menu_text, selector)
                         if action:
                             self.logger.debug("Selecting option %s", action)
@@ -218,10 +233,10 @@ class SelectorMenuAction(Action):
                     self._change_prompt(connection, change_prompt)
                 if "enter" in block["select"]:
                     self.logger.debug("Sending %s Ctrl-M", block["select"]["enter"])
-                    connection.raw_connection.send(
+                    connection.send(
                         block["select"]["enter"], delay=self.character_delay
                     )
-                    connection.raw_connection.sendcontrol("M")
+                    connection.sendcontrol("M")
                     self._change_prompt(connection, change_prompt)
             else:
                 raise JobError("Unable to recognise selection %s" % block["select"])
@@ -229,6 +244,6 @@ class SelectorMenuAction(Action):
 
 
 class DebianInstallerMenu(MovementMenu):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.down_command = "[1B"
