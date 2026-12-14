@@ -4,11 +4,15 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+from django_filters.rest_framework import DjangoFilterBackend
 from django_tables2.paginators import LazyPaginator
-from rest_framework_filters.backends import RestFrameworkFilterBackend
+
+from lava_rest_app.filterset import FilterSet
 
 
-class NoMarkupFilterBackend(RestFrameworkFilterBackend):
+class NoMarkupFilterBackend(DjangoFilterBackend):
+    filterset_base = FilterSet
+
     def to_html(self, request, queryset, view):
         # In order to prevent a huge performance issue when rendering the
         # browsable API, do not render the choice fields.
