@@ -9,7 +9,6 @@ ldap python3-pyldap; PEP386
 django_auth_ldap python3-django-auth-ldap; PEP386
 tap python3-tap; PEP386
 junit.xml python3-junit.xml; PEP386
-djangorestframework_filters python3-djangorestframework-filters; PEP386
 djangorestframework_extensions python3-djangorestframework-extensions; PEP386
 
 # List dependencies that dh_python3 succeeds to guess but fails to set the

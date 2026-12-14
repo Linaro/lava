@@ -86,7 +86,6 @@ optional-dependencies.server = [
   "django-filter",
   "django-tables2",
   "djangorestframework",
-  "djangorestframework-filters>=1.0.0.dev2",
   "drf-extensions>=0.8.0",
   "gunicorn",
   "jinja2",
