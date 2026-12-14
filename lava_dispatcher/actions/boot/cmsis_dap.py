@@ -10,7 +10,7 @@ import shutil
 import time
 from typing import TYPE_CHECKING
 
-from lava_common.exceptions import InfrastructureError
+from lava_common.exceptions import InfrastructureError, LAVABug
 from lava_dispatcher.action import Action, Pipeline
 from lava_dispatcher.connections.serial import ConnectDevice
 from lava_dispatcher.logical import RetryAction
@@ -19,7 +19,10 @@ from lava_dispatcher.utils.filesystem import mkdtemp
 from lava_dispatcher.utils.udev import WaitDevicePathAction, WaitUSBSerialDeviceAction
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from lava_dispatcher.job import Job
+    from lava_dispatcher.shell import ShellSession
 
 
 class BootCMSISRetry(RetryAction):
@@ -27,7 +30,7 @@ class BootCMSISRetry(RetryAction):
     description = "boot cmsis usb image with retry"
     summary = "boot cmsis usb image with retry"
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         method_params = self.job.device["actions"]["boot"]["methods"]["cmsis-dap"][
             "parameters"
@@ -36,7 +39,7 @@ class BootCMSISRetry(RetryAction):
         if not usb_mass_device:
             self.errors_add("usb_mass_device unset")
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         method_params = self.job.device["actions"]["boot"]["methods"]["cmsis-dap"][
             "parameters"
@@ -61,9 +64,9 @@ class FlashCMSISAction(Action):
     def __init__(self, job: Job):
         super().__init__(job)
         self.filelist: list[str] = []
-        self.usb_mass_device = None
+        self.usb_mass_device: str | None = None
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         if self.job.device["board_id"] == "0000000000":
             self.errors_add("[FLASH_CMSIS] board_id unset")
@@ -80,7 +83,7 @@ class FlashCMSISAction(Action):
             if action_arg is not None:
                 self.filelist.append(action_arg)
 
-    def _sync_data(self, dstdir, method_parameters):
+    def _sync_data(self, dstdir: str, method_parameters: dict[str, Any]) -> None:
         """Make sure that data was actually written (programmed) to the
         underlying device and detect any errors with that."""
 
@@ -121,13 +124,17 @@ class FlashCMSISAction(Action):
                     + fail_txt
                 )
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         method_parameters = self.job.device["actions"]["boot"]["methods"]["cmsis-dap"][
             "parameters"
         ]
         dstdir = mkdtemp()
         # mount
+        if self.usb_mass_device is None:
+            raise LAVABug("USB device not set")
         self.run_cmd(
             ["mount", "-t", "vfat", self.usb_mass_device, dstdir],
             error_msg="Unable to mount USB device %s" % self.usb_mass_device,
@@ -136,16 +143,17 @@ class FlashCMSISAction(Action):
         # with bootloader version/options
         self.logger.debug("DAPLink virtual disk files: %s" % os.listdir(dstdir))
         if os.path.isfile(dstdir + "/DETAILS.TXT"):
-            with open(dstdir + "/DETAILS.TXT") as f:
+            with open(dstdir + "/DETAILS.TXT") as f_details:
                 self.logger.debug(
-                    "DAPLink Firmware DETAILS.TXT:\n%s" % f.read().replace("\r\n", "\n")
+                    "DAPLink Firmware DETAILS.TXT:\n%s"
+                    % f_details.read().replace("\r\n", "\n")
                 )
 
         try:
             # copy files
-            for f in self.filelist:
-                self.logger.debug("Copying %s to %s", f, dstdir)
-                shutil.copy2(f, dstdir)
+            for f_to_copy in self.filelist:
+                self.logger.debug("Copying %s to %s", f_to_copy, dstdir)
+                shutil.copy2(f_to_copy, dstdir)
             # sync written data
             self._sync_data(dstdir, method_parameters)
         finally:
