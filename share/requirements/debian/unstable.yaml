@@ -30,8 +30,6 @@ lava-server:
     name: python3-django-environ
   djangorestframework:
     name: python3-djangorestframework
-  djangorestframework-filters:
-    name: python3-djangorestframework-filters
   djangorestframework-extensions:
     name: python3-djangorestframework-extensions
   gevent:

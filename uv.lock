@@ -927,19 +927,6 @@ wheels = [
 ]
 
 [[package]]
-name = "djangorestframework-filters"
-version = "1.0.0.dev2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "django-filter" },
-    { name = "djangorestframework" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/2f/ca/48febcd71a00685435b4780a498c169bb08f0a71f83b56bfd147de3513d8/djangorestframework-filters-1.0.0.dev2.tar.gz", hash = "sha256:ef84527e3427434d54228825b53a35098c8633c1e77b71d06b79597b749ea3f2", size = 22341, upload-time = "2020-08-09T05:32:23.844Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4f/34/98f8d16743fb3037238c42cf9bb7e42b6e958f297c416fbddbe2473261f2/djangorestframework_filters-1.0.0.dev2-py3-none-any.whl", hash = "sha256:7369998968d656707e013da8c0c3ef1f858b99c4caaa8e9ea40861e5d6ddecff", size = 21755, upload-time = "2020-08-09T05:32:21.841Z" },
-]
-
-[[package]]
 name = "djangorestframework-stubs"
 version = "3.18.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1233,7 +1220,6 @@ dev = [
     { name = "django-stubs" },
     { name = "django-tables2" },
     { name = "djangorestframework" },
-    { name = "djangorestframework-filters" },
     { name = "djangorestframework-stubs" },
     { name = "drf-extensions" },
     { name = "gunicorn" },
@@ -1300,7 +1286,6 @@ full = [
     { name = "django-filter" },
     { name = "django-tables2" },
     { name = "djangorestframework" },
-    { name = "djangorestframework-filters" },
     { name = "drf-extensions" },
     { name = "gunicorn" },
     { name = "jinja2" },
@@ -1327,7 +1312,6 @@ server = [
     { name = "django-filter" },
     { name = "django-tables2" },
     { name = "djangorestframework" },
-    { name = "djangorestframework-filters" },
     { name = "drf-extensions" },
     { name = "gunicorn" },
     { name = "jinja2" },
@@ -1365,7 +1349,6 @@ requires-dist = [
     { name = "django-stubs", marker = "extra == 'dev'" },
     { name = "django-tables2", marker = "extra == 'server'" },
     { name = "djangorestframework", marker = "extra == 'server'" },
-    { name = "djangorestframework-filters", marker = "extra == 'server'", specifier = ">=1.0.0.dev2" },
     { name = "djangorestframework-stubs", marker = "extra == 'dev'" },
     { name = "drf-extensions", marker = "extra == 'server'", specifier = ">=0.8.0" },
     { name = "gunicorn", marker = "extra == 'server'" },
