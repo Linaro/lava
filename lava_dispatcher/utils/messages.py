@@ -122,7 +122,7 @@ class LinuxKernelMessages:
         connection: ShellSession,
         action: Action,
         max_end_time: float,
-        fail_msg: str,
+        fail_msg: str | None,
         auto_login: bool = False,
     ) -> list[ParsingResult]:
         """

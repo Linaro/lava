@@ -36,16 +36,19 @@ from lava_dispatcher.utils.network import dispatcher_ip
 from lava_dispatcher.utils.strings import substitute
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from lava_dispatcher.job import Job
+    from lava_dispatcher.shell import ShellSession
 
 
 class BootHasMixin:
     """Add the two methods to boot classes using it"""
 
-    def has_prompts(self, parameters):
+    def has_prompts(self, parameters: dict[str, Any]) -> bool:
         return "prompts" in parameters
 
-    def has_boot_finished(self, parameters):
+    def has_boot_finished(self, parameters: dict[str, Any]) -> bool:
         return "boot_finished" in parameters
 
 
@@ -66,8 +69,12 @@ class LoginAction(Action):
         self.force_prompt = True  # Kernel logs may overlap with login prompt on boot
 
     def check_kernel_messages(
-        self, connection, max_end_time, fail_msg, auto_login=False
-    ):
+        self,
+        connection: ShellSession,
+        max_end_time: float | None,
+        fail_msg: str | None,
+        auto_login: bool = False,
+    ) -> None:
         """
         Use the additional pexpect expressions to detect warnings
         and errors during the kernel boot. Ensure all test jobs using
@@ -77,6 +84,10 @@ class LoginAction(Action):
         if isinstance(connection, SShSession):
             self.logger.debug("Skipping kernel messages")
             return
+
+        if max_end_time is None:
+            max_end_time = time.monotonic() + self.timeout.duration
+
         if self.parameters.get("ignore_kernel_messages", False):
             self.logger.debug("Skipping kernel messages. Flag set to false")
             if self.force_prompt:
@@ -106,11 +117,15 @@ class LoginAction(Action):
         if not any(c in chk_prompt for c in DISTINCTIVE_PROMPT_CHARACTERS):
             self.logger.warning(self.check_prompt_characters_warning, chk_prompt)
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         if not connection:
             return connection
-        prompts = self.parameters.get("prompts")
+        prompts: list[str] | None = self.parameters.get("prompts")
+        if prompts is None:
+            raise LAVABug("Login prompts are not set")
         for prompt in prompts:
             self._check_prompt_characters(prompt)
 
@@ -121,7 +136,7 @@ class LoginAction(Action):
 
         # Needs to be added after the standard kernel message matches
         # FIXME: check behaviour if boot_message is defined too.
-        failure = self.parameters.get("failure_message")
+        failure: str | None = self.parameters.get("failure_message")
         if failure:
             self.logger.info("Checking for user specified failure message: %s", failure)
             connection.prompt_str.append(failure)
@@ -136,7 +151,7 @@ class LoginAction(Action):
         )
 
         # Skip auto login if the configuration is not found
-        params = self.parameters.get("auto_login")
+        params: dict[str, Any] | None = self.parameters.get("auto_login")
         if not params:
             self.logger.debug("No login prompt set.")
             # wait for a prompt or kernel messages
@@ -218,12 +233,12 @@ class AutoLoginAction(RetryAction):
     )
     summary = "Auto-login after boot with support for kernel messages."
 
-    def __init__(self, job: Job, booting=True):
+    def __init__(self, job: Job, booting: bool = True):
         super().__init__(job)
         self.params = None
         self.booting = booting  # if a boot is expected, False for second UART or ssh.
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         # Skip auto login if the configuration is not found
         self.method = self.parameters["method"]
@@ -275,11 +290,13 @@ class AutoLoginAction(RetryAction):
                 # fastboot devices usually lack method parameters
                 self.params = methods[self.method]["parameters"]
 
-    def populate(self, parameters):
+    def populate(self, parameters: dict[str, Any]) -> None:
         self.pipeline = Pipeline(parent=self, job=self.job, parameters=parameters)
         self.pipeline.add_action(LoginAction(self.job))
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         # Prompts commonly include # - when logging such strings,
         # use lazy logging or the string will not be quoted correctly.
         if self.booting:
@@ -287,10 +304,14 @@ class AutoLoginAction(RetryAction):
                 "kernel-start-message",
                 self.job.device.get_constant("kernel-start-message"),
             )
-            if kernel_start_message:
+            if kernel_start_message and connection is not None:
                 connection.prompt_str = [kernel_start_message]
 
-            if self.params and self.params.get("boot_message"):
+            if (
+                self.params
+                and self.params.get("boot_message")
+                and connection is not None
+            ):
                 self.logger.warning(
                     "boot_message is being deprecated in favour of kernel-start-message in constants"
                 )
@@ -299,9 +320,9 @@ class AutoLoginAction(RetryAction):
             error_messages = self.job.device.get_constant(
                 "error-messages", prefix=self.method, missing_ok=True
             )
-            if error_messages:
+            if error_messages and connection is not None:
                 connection.prompt_str = connection.prompt_str + error_messages
-            if kernel_start_message:
+            if kernel_start_message and connection is not None:
                 res = self.wait(connection)
                 if res != 0:
                     msg = "matched a bootloader error message: '%s' (%d)" % (
@@ -329,16 +350,21 @@ class BootloaderCommandOverlay(Action):
     description = "substitute job data into bootloader command list"
     summary = "replace placeholders with job data"
 
-    def __init__(self, job: Job, method=None, commands=None):
+    def __init__(
+        self,
+        job: Job,
+        method: str | None = None,
+        commands: list[str] | None = None,
+    ):
         super().__init__(job)
         self.commands = commands
         self.method = method
         self.use_bootscript = False
-        self.lava_mac = None
+        self.lava_mac: str | None = None
         self.bootcommand = ""
-        self.ram_disk = None
+        self.ram_disk: str | None = None
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         if self.method is None:
             self.method = self.parameters["method"]
@@ -390,7 +416,9 @@ class BootloaderCommandOverlay(Action):
             else:
                 self.errors_add("lava_mac is not a valid mac address")
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         """
         Read data from the download action and replace in context
         Use common data for all values passed into the substitutions so that
@@ -401,7 +429,7 @@ class BootloaderCommandOverlay(Action):
         connection = super().run(connection, max_end_time)
         ip_addr = dispatcher_ip(self.job.parameters["dispatcher"])
 
-        self.ram_disk: str | None = self.get_namespace_data(
+        self.ram_disk = self.get_namespace_data(
             action="compress-ramdisk", label="file", key="ramdisk"
         )
         # most jobs substitute RAMDISK, so also use this for the initrd
@@ -463,6 +491,8 @@ class BootloaderCommandOverlay(Action):
                 self.method
             ]["parameters"].get("apply_dtbo_commands", [])
             with contextlib.suppress(ValueError):
+                if self.commands is None:
+                    raise LAVABug("No command list initialised")
                 dtbo_pos = self.commands.index("{APPLY_DTBO_COMMANDS}")
                 index = 0
                 while True:
@@ -603,6 +633,9 @@ class BootloaderCommandOverlay(Action):
                 tftp_suffix, "extra_files"
             )
 
+        if self.method is None:
+            raise LAVABug("Boot method not defined")
+
         # Save the substitutions
         self.set_namespace_data(
             action="bootloader-overlay",
@@ -621,10 +654,12 @@ class BootloaderCommandOverlay(Action):
                     "TFTP deployment not defined. Unable to create bootscript file."
                 )
             bootscript = tftp_dir + script
-            bootscripturi = "tftp://{}/{}".format(
-                ip_addr,
-                os.path.dirname(substitutions["{KERNEL}"]) + script,
-            )
+            kernel_path = substitutions["{KERNEL}"]
+            if kernel_path is None:
+                raise LAVABug("Cannot use boot script if kernel is missing")
+            bootscripturi = f"tftp://{ip_addr}/{os.path.dirname(kernel_path) + script}"
+            if self.commands is None:
+                raise LAVABug("Commands not initialised")
             write_bootscript(substitute(self.commands, substitutions), bootscript)
             bootscript_commands = ["dhcp net0", "chain %s" % bootscripturi]
             self.set_namespace_data(
@@ -635,6 +670,9 @@ class BootloaderCommandOverlay(Action):
             )
             self.logger.info("Parsed boot commands: %s", "; ".join(bootscript_commands))
             return connection
+
+        if self.commands is None:
+            raise LAVABug("Commands not initialised")
         subs = substitute(self.commands, substitutions, drop=True)
         self.set_namespace_data(
             action="bootloader-overlay", label=self.method, key="commands", value=subs
@@ -659,7 +697,7 @@ class BootloaderSecondaryMedia(Action):
     )
     summary = "set bootloader strings for deployed media"
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         if "media" not in self.job.device.get("parameters", []):
             return
@@ -729,7 +767,7 @@ class OverlayUnpack(Action):
     description = "transfer and unpack overlay to persistent rootfs after login"
     summary = "transfer and unpack overlay"
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         if "transfer_overlay" not in self.parameters:
             self.errors_add("Unable to identify transfer commands for overlay.")
@@ -746,7 +784,9 @@ class OverlayUnpack(Action):
         if "unpack_command" not in self.parameters["transfer_overlay"]:
             self.errors_add("Unable to identify unpack command for overlay.")
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         if not connection:
             raise LAVABug("Cannot transfer overlay, no connection available.")
@@ -777,7 +817,11 @@ class OverlayUnpack(Action):
                 f"{cmd} http://{ip_addr}/tmp/{overlay_path}",
                 delay=self.character_delay,
                 check=True,
-                timeout=max_end_time - time.monotonic(),
+                timeout=(
+                    max_end_time - time.monotonic()
+                    if max_end_time is not None
+                    else self.timeout.duration
+                ),
             )
             connection.wait()
 
@@ -786,7 +830,11 @@ class OverlayUnpack(Action):
                 unpack + " " + overlay,
                 delay=self.character_delay,
                 check=True,
-                timeout=max_end_time - time.monotonic(),
+                timeout=(
+                    max_end_time - time.monotonic()
+                    if max_end_time is not None
+                    else self.timeout.duration
+                ),
             )
             connection.wait()
         elif transfer_method == "nfs":
@@ -804,7 +852,11 @@ class OverlayUnpack(Action):
                 % (mount_dir, cmd, ip_addr, location, mount_dir),
                 delay=self.character_delay,
                 check=True,
-                timeout=max_end_time - time.monotonic(),
+                timeout=(
+                    max_end_time - time.monotonic()
+                    if max_end_time is not None
+                    else self.timeout.duration
+                ),
             )
             connection.wait()
 
@@ -814,7 +866,11 @@ class OverlayUnpack(Action):
                 % (unpack, mount_dir, mount_dir, mount_dir),
                 delay=self.character_delay,
                 check=True,
-                timeout=max_end_time - time.monotonic(),
+                timeout=(
+                    max_end_time - time.monotonic()
+                    if max_end_time is not None
+                    else self.timeout.duration
+                ),
             )
             connection.wait()
         elif transfer_method == "zmodem":
@@ -856,7 +912,11 @@ class OverlayUnpack(Action):
                 unpack + " " + overlay,
                 delay=self.character_delay,
                 check=True,
-                timeout=max_end_time - time.monotonic(),
+                timeout=(
+                    max_end_time - time.monotonic()
+                    if max_end_time is not None
+                    else self.timeout.duration
+                ),
             )
             connection.wait()
 
@@ -873,13 +933,14 @@ class BootloaderInterruptAction(Action):
     summary = "interrupt bootloader to get an interactive shell"
     timeout_exception = InfrastructureError
 
-    def __init__(self, job: Job, method=None):
+    def __init__(self, job: Job, method: str | None = None):
         super().__init__(job)
-        self.params = {}
+        self.params: dict[str, Any] = {}
         self.method = method
         self.needs_interrupt = False
+        self.interrupt_char: str | None = None
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         # 'to' only exists in deploy, this action can be used in boot too.
         deployment = self.parameters.get("to", "")
@@ -934,10 +995,12 @@ class BootloaderInterruptAction(Action):
             ),
         )
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
+        connection = super().run(connection, max_end_time)
         if not connection:
             raise LAVABug("%s started without a connection already in use" % self.name)
-        connection = super().run(connection, max_end_time)
         if self.needs_interrupt:
             connection.prompt_str = [self.interrupt_prompt]
             self.wait(connection)
@@ -945,6 +1008,8 @@ class BootloaderInterruptAction(Action):
                 for char in self.interrupt_control_chars:
                     connection.sendcontrol(char)
             else:
+                if self.interrupt_char is None:
+                    raise LAVABug("Interrupt character not set")
                 if self.interrupt_newline:
                     connection.sendline(self.interrupt_char)
                 else:
@@ -974,9 +1039,14 @@ class BootloaderCommandsActionAltBank(Action):
     summary = "interactive bootloader altbank"
     timeout_exception = InfrastructureError
 
-    def __init__(self, job: Job, expect_final=True, method=None):
+    def __init__(
+        self,
+        job: Job,
+        expect_final: bool = True,
+        method: str | None = None,
+    ):
         super().__init__(job)
-        self.params = None
+        self.params: dict[str, Any] = {}
         self.timeout = Timeout(
             self.name,
             self,
@@ -986,7 +1056,7 @@ class BootloaderCommandsActionAltBank(Action):
         self.method = method
         self.expect_final = expect_final
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         if self.method is None:
             self.method = self.parameters["method"]
@@ -994,15 +1064,18 @@ class BootloaderCommandsActionAltBank(Action):
             "parameters"
         ]
 
-    def line_separator(self):
+    def line_separator(self) -> str:
         return LINE_SEPARATOR
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
+        connection = super().run(connection, max_end_time)
         if not connection:
             self.errors_add(
                 "%s started without a connection already in use" % self.name
             )
-        connection = super().run(connection, max_end_time)
+            return connection
         connection.raw_connection.linesep = self.line_separator()
         connection.prompt_str = [self.params["bootloader_prompt"]]
         at_bootloader_prompt: bool | None = self.get_namespace_data(
@@ -1022,7 +1095,9 @@ class BootloaderCommandsActionAltBank(Action):
             final_message = job_final_message
         if error_messages:
             connection.prompt_str = connection.prompt_str + error_messages
-        command = self.params.get("uboot_altbank_cmd")
+        command: str | None = self.params.get("uboot_altbank_cmd")
+        if command is None:
+            raise LAVABug("Bootloader commands not defined")
         connection.sendline(command, delay=self.character_delay)
         if final_message and self.expect_final:
             connection.prompt_str = [final_message]
@@ -1044,9 +1119,14 @@ class BootloaderCommandsAction(Action):
     summary = "interactive bootloader"
     timeout_exception = InfrastructureError
 
-    def __init__(self, job: Job, expect_final=True, method=None):
+    def __init__(
+        self,
+        job: Job,
+        expect_final: bool = True,
+        method: str | None = None,
+    ):
         super().__init__(job)
-        self.params = None
+        self.params: dict[str, Any] = {}
         self.timeout = Timeout(
             self.name,
             self,
@@ -1056,7 +1136,7 @@ class BootloaderCommandsAction(Action):
         self.method = method
         self.expect_final = expect_final
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         if self.method is None:
             self.method = self.parameters["method"]
@@ -1064,15 +1144,18 @@ class BootloaderCommandsAction(Action):
             "parameters"
         ]
 
-    def line_separator(self):
+    def line_separator(self) -> str:
         return LINE_SEPARATOR
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
+        connection = super().run(connection, max_end_time)
         if not connection:
             self.errors_add(
                 "%s started without a connection already in use" % self.name
             )
-        connection = super().run(connection, max_end_time)
+            return None
         connection.raw_connection.linesep = self.line_separator()
         connection.prompt_str = [self.params["bootloader_prompt"]]
         at_bootloader_prompt: str | None = self.get_namespace_data(
@@ -1080,6 +1163,8 @@ class BootloaderCommandsAction(Action):
         )
         if not at_bootloader_prompt:
             self.wait(connection, max_end_time)
+        if self.method is None:
+            raise LAVABug("Boot method not defined")
         commands: list[str] | None = self.get_namespace_data(
             action="bootloader-overlay", label=self.method, key="commands"
         )
@@ -1129,14 +1214,16 @@ class AdbOverlayUnpack(Action):
     summary = "unpack the overlay on the remote device"
     description = "unpack the overlay over adb"
 
-    def validate(self):
+    def validate(self) -> None:
         super().validate()
         if "adb_serial_number" not in self.job.device:
             self.errors_add("device adb serial number missing")
             if self.job.device["adb_serial_number"] == "0000000000":
                 self.errors_add("device adb serial number unset")
 
-    def run(self, connection, max_end_time):
+    def run(
+        self, connection: ShellSession | None, max_end_time: float | None
+    ) -> ShellSession | None:
         connection = super().run(connection, max_end_time)
         if not connection:
             raise LAVABug("Cannot transfer overlay, no connection available.")
@@ -1152,7 +1239,7 @@ class AdbOverlayUnpack(Action):
         host_dir = os.path.join(host_dir, "data/local/tmp")
         adb_cmd = ["adb", "-s", serial_number, "push", host_dir, target_dir]
         command_output = self.run_command(adb_cmd)
-        if command_output and "pushed" not in command_output.lower():
+        if command_output and "pushed" not in str(command_output).lower():
             raise JobError("Unable to push overlay files with adb: %s" % command_output)
         adb_cmd = [
             "adb",
@@ -1165,7 +1252,7 @@ class AdbOverlayUnpack(Action):
             os.path.join(target_dir, "tmp"),
         ]
         command_output = self.run_command(adb_cmd)
-        if command_output and "pushed" not in command_output.lower():
+        if command_output and "pushed" not in str(command_output).lower():
             raise JobError(
                 "Unable to chmod overlay files with adb: %s" % command_output
             )
