@@ -4,6 +4,7 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 from django.contrib.contenttypes.models import ContentType
@@ -18,6 +19,7 @@ from lava_results_app.models import (
     QueryCondition,
     QueryOmitResult,
     TestCase,
+    TestSet,
     TestSuite,
 )
 from lava_scheduler_app.models import TestJob, User
@@ -103,6 +105,32 @@ def test_private_job_visible_to_submitter(client, user, private_testcase, view):
 @pytest.fixture
 def results_job(user):
     return TestJob.objects.create(submitter=user, is_public=True)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("measurement", [Decimal("0"), None])
+def test_testset_displays_zero_measurement(client, results_job, measurement):
+    suite = TestSuite.objects.create(job=results_job, name="suite")
+    test_set = TestSet.objects.create(suite=suite, name="calibration")
+    TestCase.objects.create(
+        suite=suite,
+        test_set=test_set,
+        name="offset",
+        result=TestCase.RESULT_PASS,
+        measurement=measurement,
+        units="mV",
+    )
+
+    response = client.get(test_set.get_absolute_url())
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "offset" in content
+    if measurement is None:
+        assert "Measurement:" not in content
+    else:
+        assert "Measurement:" in content
+        assert "0.00 mV" in content
 
 
 @pytest.fixture

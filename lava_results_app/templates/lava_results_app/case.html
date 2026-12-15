@@ -32,7 +32,7 @@
         <dd><a href="{{ testcase.get_absolute_url }}">{{ testcase.name }}</a></dd>
         <dt>Result:</dt>
         <dd>{{ testcase.result_code }}</dd>
-        {% if testcase.measurement %}
+        {% if testcase.measurement is not None %}
         <dt>Measurement:</dt>
         <dd>{{ testcase.measurement|floatformat:2 }} {{ testcase.units }}</dd>
         {% endif %}
