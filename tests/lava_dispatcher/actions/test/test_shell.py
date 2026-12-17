@@ -583,6 +583,52 @@ class TestTestShell(LavaDispatcherTestCase):
             }
         )
 
+    def test_signal_test_reference_with_expected(self):
+        job = self.create_simple_job()
+        action = TestShellAction(job)
+        action.logger.results = MagicMock()
+        action.parameters = {"namespace": "common"}
+        action.signal_director.test_uuid = "UUID"
+        action.definition = "0_DEFINITION"
+        action.testset_name = "references"
+        action.set_namespace_data(
+            action="test",
+            label="UUID",
+            key="testdef_expected",
+            value=["listed"],
+        )
+
+        for case in ("listed", "unlisted"):
+            data = ("TESTREFERENCE", f"{case} pass https://example.com/{case}")
+            self.assertTrue(action.check_patterns("signal", MockConnection(data)))
+        data = ("ENDRUN", "0_DEFINITION UUID")
+        self.assertTrue(action.check_patterns("signal", MockConnection(data)))
+
+        results = [
+            entry.args[0]
+            for entry in action.logger.results.call_args_list
+            if entry.args[0]["definition"] == "0_DEFINITION"
+        ]
+        self.assertEqual(
+            results,
+            [
+                {
+                    "case": "listed",
+                    "definition": "0_DEFINITION",
+                    "result": "pass",
+                    "reference": "https://example.com/listed",
+                    "set": "references",
+                },
+                {
+                    "case": "unlisted",
+                    "definition": "0_DEFINITION",
+                    "result": "fail",
+                    "reference": "https://example.com/unlisted",
+                    "set": "references",
+                },
+            ],
+        )
+
     def test_pattern_test_case_result_optional_groups(self):
         job = self.create_simple_job()
         action = TestShellAction(job)

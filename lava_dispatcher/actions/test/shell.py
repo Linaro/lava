@@ -512,24 +512,7 @@ class TestShellAction(ReportMixin):
             if units:
                 res_data["units"] = str(units)
 
-        expected: list[str] | None = self.get_namespace_data(
-            action="test", label=self.signal_director.test_uuid, key="testdef_expected"
-        )
-        if expected:
-            res_data["result"] = self.handle_unexpected(
-                expected, res_data["case"], res_data["result"]
-            )
-
-        if self.testset_name:
-            res_data["set"] = self.testset_name
-            self.report[res_data["case"]] = {
-                "set": self.testset_name,
-                "result": res_data["result"],
-            }
-        else:
-            self.report[res_data["case"]] = res_data["result"]
-        # Send the results back
-        self.logger.results(res_data)
+        self._report_test_result(res_data)
 
     @nottest
     def signal_test_reference(self, params: list[str]) -> None:
@@ -541,9 +524,28 @@ class TestShellAction(ReportMixin):
             "result": params[1],
             "reference": params[2],
         }
+        self._report_test_result(res_dict)
+
+    def _report_test_result(self, res_data: ResultDict) -> None:
+        if (uuid := self.signal_director.test_uuid) is not None:
+            expected: list[str] | None = self.get_namespace_data(
+                action="test", label=uuid, key="testdef_expected"
+            )
+            if expected:
+                res_data["result"] = self.handle_unexpected(
+                    expected, res_data["case"], res_data["result"]
+                )
+
         if self.testset_name:
-            res_dict.update({"set": self.testset_name})
-        self.logger.results(res_dict)
+            res_data["set"] = self.testset_name
+            self.report[res_data["case"]] = {
+                "set": self.testset_name,
+                "result": res_data["result"],
+            }
+        else:
+            self.report[res_data["case"]] = res_data["result"]
+        # Send the results back
+        self.logger.results(res_data)
 
     @nottest
     def signal_test_feedback(self, params: list[str]) -> None:

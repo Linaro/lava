@@ -157,6 +157,9 @@ test result:
 lava-test-reference <test-case-id> --result <result> --reference <url>
 ```
 
+Results reported with `lava-test-reference` count toward the [expected test
+cases](#expected) just like results reported with `lava-test-case`.
+
 !!! note
     The URL should be a simple file reference, complex query strings could
     fail to be parsed.
