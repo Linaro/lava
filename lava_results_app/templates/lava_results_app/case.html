@@ -107,6 +107,8 @@
           <li><strong>{{ k }}</strong>: {{ v }}</li>
         {% endfor %}
         </ul></li>
+      {% elif key == 'reference' and value|is_http_url %}
+        <li><strong>{{ key }}</strong>: <a href="{{ value }}" target="_blank" rel="noopener noreferrer">{{ value }}</a></li>
       {% else %}
         <li><strong>{{ key }}</strong>: {{ value }}</li>
       {% endif %}

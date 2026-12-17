@@ -11,7 +11,10 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
+from pytest_django.asserts import assertContains
 
+from lava_common.yaml import yaml_safe_dump
 from lava_results_app.models import (
     Chart,
     ChartQuery,
@@ -105,6 +108,35 @@ def test_private_job_visible_to_submitter(client, user, private_testcase, view):
 @pytest.fixture
 def results_job(user):
     return TestJob.objects.create(submitter=user, is_public=True)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "reference,is_link",
+    [
+        ("http://10.192.225.199", True),
+        ('HTTPS://example.org/report?a="quoted"&b=2', True),
+        ("See https://example.org/report", False),
+        ("ftp://example.org/report", False),
+        ("https://", False),
+        ("http://[::1", False),
+    ],
+)
+def test_testcase_reference_display(client, results_job, reference, is_link):
+    suite = TestSuite.objects.create(job=results_job, name="suite")
+    testcase = TestCase.objects.create(
+        suite=suite,
+        name="case",
+        result=TestCase.RESULT_PASS,
+        metadata=yaml_safe_dump({"reference": reference}),
+    )
+
+    response = client.get(testcase.get_absolute_url())
+
+    text = escape(reference)
+    if is_link:
+        text = f'<a href="{text}" target="_blank" rel="noopener noreferrer">{text}</a>'
+    assertContains(response, f"<li><strong>reference</strong>: {text}</li>", html=True)
 
 
 @pytest.mark.django_db

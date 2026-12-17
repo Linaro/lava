@@ -6,6 +6,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import re
+from urllib.parse import urlsplit
 
 from django import template
 from django.conf import settings
@@ -83,6 +84,17 @@ def markup_metadata(key, value):
         return format_html("<a href='{}'>{}</a>", value, value)
     else:
         return value
+
+
+@register.filter
+def is_http_url(value):
+    if not isinstance(value, str):
+        return False
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        return False
+    return url.scheme in ("http", "https") and bool(url.hostname)
 
 
 @register.filter()
