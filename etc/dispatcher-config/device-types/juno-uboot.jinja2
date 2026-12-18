@@ -128,8 +128,8 @@ actions:
           commands:
           - "{{ base_uboot_commands|join('"\n          - "') }}"
           - setenv initrd_name ramdisk.img
-          - setenv loadfdt 'tftp {DTB_ADDR} {DTB}'
-          - setenv loadkernel 'tftp {KERNEL_ADDR} {KERNEL}'
+          - setenv loadfdt 'tftpboot {DTB_ADDR} {DTB}'
+          - setenv loadkernel 'tftpboot {KERNEL_ADDR} {KERNEL}'
           - setenv loadinitrd 'afs load ramdisk.img {RAMDISK_ADDR}; setenv initrd_param {RAMDISK_ADDR}'
           - setenv bootargs 'console={{ console_device }},{{ baud_rate }}n8 root=/dev/nfs {{ base_nfsroot_args }} {{ juno_kernel_args }}'
 {{ base_tftp_uboot_bootcmd }}

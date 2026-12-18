@@ -81,11 +81,11 @@ commands:
 - "setenv fdt_high 0xffffffff"
 - "dhcp"
 - "setenv serverip {SERVER_IP}"
-- "tftp {KERNEL_ADDR} {KERNEL}"
-- "tftp {RAMDISK_ADDR} {RAMDISK}"
-- "tftp {TEE_ADDR} {TEE}"
+- "tftpboot {KERNEL_ADDR} {KERNEL}"
+- "tftpboot {RAMDISK_ADDR} {RAMDISK}"
+- "tftpboot {TEE_ADDR} {TEE}"
 - "setenv initrd_size ${filesize}"
-- "tftp {DTB_ADDR} {DTB}"
+- "tftpboot {DTB_ADDR} {DTB}"
 - "setenv bootargs ' root=/dev/nfs rw nfsroot={NFS_SERVER_IP}:{NFSROOTFS},tcp,hard earlycon=uart8250,mmio32,0x3f215040 ip=dhcp'"
 - "{BOOTX}"
 ```
@@ -106,10 +106,10 @@ The final parsed and expanded boot commands are reported in the job logs:
 - setenv fdt_high 0xffffffff
 - dhcp
 - setenv serverip 192.168.18.116
-- tftp 0x01000000 347/tftp-deploy-lf41516b/kernel/zImage
-- tftp 0x04000000 347/tftp-deploy-lf41516b/ramdisk/ramdisk.cpio.gz.uboot
+- tftpboot 0x01000000 347/tftp-deploy-lf41516b/kernel/zImage
+- tftpboot 0x04000000 347/tftp-deploy-lf41516b/ramdisk/ramdisk.cpio.gz.uboot
 - setenv initrd_size ${filesize}
-- tftp 0x03f00000 347/tftp-deploy-lf41516b/dtb/bcm2837-rpi-3-b-plus.dtb
+- tftpboot 0x03f00000 347/tftp-deploy-lf41516b/dtb/bcm2837-rpi-3-b-plus.dtb
 - setenv bootargs ' root=/dev/nfs rw nfsroot=192.168.18.116:/var/lib/lava/dispatcher/tmp/347/extract-nfsrootfs-bzt0mf_r,tcp,hard earlycon=uart8250,mmio32,0x3f215040 ip=dhcp'
 - bootz 0x01000000 0x04000000 0x03f00000
 ```

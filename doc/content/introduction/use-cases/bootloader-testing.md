@@ -136,7 +136,7 @@ actions:
     - name: tftp-cmds
       prompts: ["U-Boot> ", "=> ", "/ # "]
       script:
-      - command: setenv serverip {SERVER_IP} ; tftp 0x1000000 {JOB_ID}/downloads/common/gitlab_files/helloworld.efi
+      - command: setenv serverip {SERVER_IP} ; tftpboot 0x1000000 {JOB_ID}/downloads/common/gitlab_files/helloworld.efi
         name: tftp
         successes:
         - message: "Bytes transferred ="

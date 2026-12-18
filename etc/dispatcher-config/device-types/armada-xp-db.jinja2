@@ -11,7 +11,7 @@
 {% set uboot_bootx_cmd = "bootz {KERNEL_ADDR}" %}
 {% set append_dtb = true %}
 {% set uboot_tftp_commands = [
-    "setenv loadkernel 'tftp {KERNEL_ADDR} {KERNEL}'",
+    "setenv loadkernel 'tftpboot {KERNEL_ADDR} {KERNEL}'",
     "setenv loadinitrd ''",
-    "setenv loadfdt 'tftp {DTB_ADDR} {DTB}'"]
+    "setenv loadfdt 'tftpboot {DTB_ADDR} {DTB}'"]
 -%}

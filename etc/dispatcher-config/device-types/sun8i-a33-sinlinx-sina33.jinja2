@@ -6,8 +6,8 @@
 {% set bootm_dtb_addr = '0x43000000' %}
 {% set uboot_mkimage_arch = 'arm' %}
 {% set uboot_tftp_commands = [
-    "setenv loadkernel 'tftp {KERNEL_ADDR} {KERNEL}'",
-    "setenv loadinitrd 'tftp {RAMDISK_ADDR} {RAMDISK}'",
+    "setenv loadkernel 'tftpboot {KERNEL_ADDR} {KERNEL}'",
+    "setenv loadinitrd 'tftpboot {RAMDISK_ADDR} {RAMDISK}'",
     "setenv initrd_size ${filesize}",
-    "setenv loadfdt 'tftp {DTB_ADDR} {DTB}'"]
+    "setenv loadfdt 'tftpboot {DTB_ADDR} {DTB}'"]
 -%}

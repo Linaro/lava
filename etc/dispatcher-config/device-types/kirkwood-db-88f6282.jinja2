@@ -12,7 +12,7 @@
 {% set append_dtb = true %}
 {% set use_xip = true %}
 {% set uboot_tftp_commands = [
-    "setenv loadkernel 'tftp {KERNEL_ADDR} {KERNEL}'",
+    "setenv loadkernel 'tftpboot {KERNEL_ADDR} {KERNEL}'",
     "setenv loadinitrd ''",
-    "setenv loadfdt 'tftp {DTB_ADDR} {DTB}'"]
+    "setenv loadfdt 'tftpboot {DTB_ADDR} {DTB}'"]
 -%}

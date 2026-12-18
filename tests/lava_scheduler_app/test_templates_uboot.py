@@ -510,11 +510,8 @@ class TestUbootTemplates(BaseTemplateTest):
         commands = template_dict["actions"]["boot"]["methods"]["u-boot"]["ramdisk"][
             "commands"
         ]
-        for command in commands:
-            if not command.startswith("setenv loadkernel"):
-                continue
-            self.assertNotIn("tftp ", command)
-            self.assertIn("tftpb", command)
+        self.assertIn("tftpboot {KERNEL_ADDR} {KERNEL}", commands)
+        self.assertNotIn("tftp {KERNEL_ADDR} {KERNEL}", commands)
 
     def test_flasher(self):
         data = """{% extends 'b2260.jinja2' %}
@@ -687,3 +684,4 @@ class TestUbootTemplates(BaseTemplateTest):
             "commands"
         ]
         self.assertTrue(isinstance(commands, list))
+        self.assertIn("tftpboot {KERNEL_ADDR} {KERNEL}", commands)

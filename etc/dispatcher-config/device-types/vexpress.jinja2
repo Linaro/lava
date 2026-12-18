@@ -19,10 +19,10 @@
 -%}
 
 {% set base_uboot_tftp_commands = uboot_tftp_commands|default([
-    "tftp {KERNEL_ADDR} {KERNEL}",
-    "tftp {RAMDISK_ADDR} {RAMDISK}",
+    "tftpboot {KERNEL_ADDR} {KERNEL}",
+    "tftpboot {RAMDISK_ADDR} {RAMDISK}",
     "setenv initrd_size ${filesize}",
-    "tftp {DTB_ADDR} {DTB}"])
+    "tftpboot {DTB_ADDR} {DTB}"])
 -%}
 
 {% set base_uboot_bootcmd = uboot_bootcmd|default([

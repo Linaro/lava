@@ -94,9 +94,9 @@ and applied by LAVA sequentially in the following order.
 ```shell title="Example U-Boot commands:"
 - fdt addr ${fdt_addr}
 - fdt resize 1048576
-- tftp 0x93c00000 577262/tftp-deploy-o40xvdqb/dtbo0/overlay1.dtbo
+- tftpboot 0x93c00000 577262/tftp-deploy-o40xvdqb/dtbo0/overlay1.dtbo
 - fdt apply 0x93c00000
-- tftp 0x93c00000 577262/tftp-deploy-o40xvdqb/dtbo1/overlay2.dtbo
+- tftpboot 0x93c00000 577262/tftp-deploy-o40xvdqb/dtbo1/overlay2.dtbo
 - fdt apply 0x93c00000
 ```
 
