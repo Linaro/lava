@@ -92,9 +92,9 @@ def is_http_url(value):
         return False
     try:
         url = urlsplit(value)
+        return url.scheme in ("http", "https") and bool(url.hostname)
     except ValueError:
         return False
-    return url.scheme in ("http", "https") and bool(url.hostname)
 
 
 @register.filter()
